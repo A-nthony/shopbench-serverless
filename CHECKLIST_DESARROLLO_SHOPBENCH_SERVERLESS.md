@@ -1,0 +1,856 @@
+# CHECKLIST DE DESARROLLO — ShopBench Serverless
+
+**Proyecto:** ShopBench — Arquitectura Serverless (AWS Lambda)
+**Propósito:** Tercera y última arquitectura del caso de estudio experimental para tesis de comparación de arquitecturas cloud
+**Referencia técnica:** `shopbench_plan_implementacion.md` v1.0
+**Línea base monolito:** `CHECKLIST_DESARROLLO_SHOPBENCH_MONOLITH.md` (100% completado)
+**Línea base microservicios:** `CHECKLIST_DESARROLLO_SHOPBENCH_MICROSERVICES.md` (100% completado)
+**Tipo de documento:** Checklist operativo para agente de IA desarrollador
+
+---
+
+## Decisiones Arquitectónicas
+
+| Decisión | Valor |
+|----------|-------|
+| Proveedor cloud | AWS |
+| Framework de despliegue | Serverless Framework v3 |
+| Runtime | Node.js 20 LTS |
+| Lenguaje | TypeScript 5.x |
+| Granularidad | Una Lambda por endpoint (14 funciones) |
+| API Gateway | AWS API Gateway HTTP API |
+| Base de datos | RDS PostgreSQL 16 (db.t3.micro) |
+| Conexión a BD | RDS Proxy (obligatorio para Lambda) |
+| Cache | ElastiCache Redis (cache.t3.micro) |
+| Almacenamiento de PDFs | Buffer en memoria, retorno directo (sin S3) |
+| Observabilidad | CloudWatch + Lambda Insights + X-Ray |
+| Región | us-east-1 |
+| Autenticación | JWT validado dentro de cada Lambda (sin auth-service externo) |
+
+---
+
+## Granularidad: 14 Lambdas
+
+Cada endpoint del marco experimental es una Lambda independiente. Esto permite medir cold start de forma precisa por endpoint.
+
+| Lambda | Endpoint | Memoria | Timeout |
+|--------|----------|---------|---------|
+| `auth-register` | POST /auth/register | 512 MB | 10s |
+| `auth-login` | POST /auth/login | 512 MB | 10s |
+| `auth-me` | GET /auth/me | 256 MB | 5s |
+| `catalog-list` | GET /products | 256 MB | 5s |
+| `catalog-get` | GET /products/:id | 256 MB | 5s |
+| `catalog-search` | GET /products/search | 512 MB | 10s |
+| `catalog-create` | POST /products | 512 MB | 10s |
+| `catalog-bulk` | POST /products/bulk | 1024 MB | 60s |
+| `orders-create` | POST /orders | 1024 MB | 30s |
+| `orders-get` | GET /orders/:id | 256 MB | 5s |
+| `orders-list` | GET /orders/user/:userId | 512 MB | 10s |
+| `orders-invoice` | POST /orders/invoice | 1024 MB | 30s |
+| `reports-sales` | GET /reports/sales | 1024 MB | 30s |
+| `reports-top` | GET /reports/top-products | 1024 MB | 30s |
+
+---
+
+## Estado General
+
+> **Progreso total: 0.5%**
+
+| Indicador        | Valor |
+|------------------|-------|
+| Total de tareas  | 187   |
+| Completadas      | 1     |
+| Pendientes       | 186   |
+| Fases totales    | 14 (Fase 0 → Fase 13) |
+
+---
+
+## Mapa de Fases
+
+| Fase | Nombre | Tareas | Estado |
+|------|--------|--------|--------|
+| 0 | Configuración inicial del workspace y AWS | 13 | 🔄 En progreso |
+| 1 | Aprovisionamiento de RDS, ElastiCache y RDS Proxy | 15 | ⬜ Pendiente |
+| 2 | Layer compartido y código común | 13 | ⬜ Pendiente |
+| 3 | Configuración base de Serverless Framework | 11 | ⬜ Pendiente |
+| 4 | Lambdas de autenticación (3 funciones) | 14 | ⬜ Pendiente |
+| 5 | Lambdas de catálogo (5 funciones) | 17 | ⬜ Pendiente |
+| 6 | Lambdas de pedidos (4 funciones) | 16 | ⬜ Pendiente |
+| 7 | Lambdas de reportes (2 funciones) | 11 | ⬜ Pendiente |
+| 8 | Despliegue completo y verificación end-to-end | 12 | ⬜ Pendiente |
+| 9 | Seed de datos en RDS | 9 | ⬜ Pendiente |
+| 10 | Observabilidad: CloudWatch, X-Ray, Lambda Insights | 10 | ⬜ Pendiente |
+| 11 | Scripts k6 adaptados y medición de cold start | 15 | ⬜ Pendiente |
+| 12 | Mediciones experimentales y captura de costos | 13 | ⬜ Pendiente |
+| 13 | Validación de equivalencia y comparativa final | 18 | ⬜ Pendiente |
+
+---
+
+## Fase 0 — Configuración Inicial del Workspace y AWS
+
+**Objetivo:** Preparar el repositorio del proyecto serverless, instalar Serverless Framework, configurar credenciales AWS y validar acceso al Free Tier.
+
+**Dependencias previas:** Checklists del monolito y microservicios completados al 100%. Cuenta AWS activa con tarjeta de crédito asociada (requerido por AWS aun para Free Tier). AWS CLI instalado localmente.
+
+---
+
+### 0.1 Repositorio y estructura
+
+- [x] 0.1.1 Crear repositorio Git nuevo `shopbench-serverless` (independiente del monolito y microservicios)
+- [ ] 0.1.2 Crear estructura raíz: `src/functions/`, `src/layer/`, `src/lib/`, `infra/`, `scripts/`, `k6/`, `docs/`
+- [ ] 0.1.3 Dentro de `src/functions/`, crear 4 subdirectorios: `auth/`, `catalog/`, `orders/`, `reports/`
+- [ ] 0.1.4 Configurar `.gitignore` raíz: `node_modules/`, `dist/`, `.env`, `.serverless/`, `logs/`, `k6/results/`, `.env.deploy`
+- [ ] 0.1.5 Crear `README.md` raíz: descripción del proyecto, lista de las 14 Lambdas, requisitos AWS, comandos de despliegue
+
+**Criterio de aceptación:**
+- Repositorio creado con la estructura definida.
+- `.gitignore` excluye correctamente `.serverless/` (carpeta crítica que no debe versionarse).
+
+---
+
+### 0.2 Credenciales AWS y validación
+
+- [ ] 0.2.1 Crear un usuario IAM dedicado `shopbench-deploy` con permisos mínimos: AmazonAPIGatewayAdministrator, AWSLambda_FullAccess, IAMFullAccess (para crear roles de ejecución), CloudFormationFullAccess, AmazonRDSFullAccess, AmazonElastiCacheFullAccess, CloudWatchFullAccess
+- [ ] 0.2.2 Generar Access Key y Secret Access Key para `shopbench-deploy`; guardar en gestor de contraseñas (nunca commitear)
+- [ ] 0.2.3 Configurar perfil AWS CLI: `aws configure --profile shopbench` con region `us-east-1`
+- [ ] 0.2.4 Verificar acceso: `aws sts get-caller-identity --profile shopbench` debe devolver el ARN del usuario
+- [ ] 0.2.5 Verificar Free Tier disponible: ingresar a AWS Billing Dashboard y confirmar que la cuenta está dentro de los primeros 12 meses de Free Tier (si no lo está, documentar el costo estimado del experimento en USD)
+
+**Criterio de aceptación:**
+- AWS CLI configurado y funcional con el perfil `shopbench`.
+- Documentado el estado del Free Tier en `docs/aws-account-status.md`.
+
+---
+
+### 0.3 Serverless Framework y dependencias base
+
+- [ ] 0.3.1 Instalar Serverless Framework globalmente: `npm install -g serverless@3` (versión 3 explícita, NO la 4 que es de pago)
+- [ ] 0.3.2 Inicializar proyecto: `serverless create --template aws-nodejs-typescript --path .` y ajustar archivos generados
+- [ ] 0.3.3 Instalar dependencias de desarrollo: `serverless-esbuild`, `serverless-offline`, `serverless-prune-plugin`, `@types/aws-lambda`, `typescript`, `esbuild`
+
+**Criterio de aceptación:**
+- `serverless --version` devuelve 3.x.
+- `npm install` completa sin errores.
+
+---
+
+## Fase 1 — Aprovisionamiento de RDS, ElastiCache y RDS Proxy
+
+**Objetivo:** Crear la infraestructura persistente AWS (RDS PostgreSQL, ElastiCache Redis, RDS Proxy) que las Lambdas usarán. Esta infraestructura tiene costo por hora encendida — gestionar con cuidado.
+
+**Dependencias previas:** Fase 0 completada. AWS CLI funcional. Conocimiento de la VPC por defecto de la cuenta.
+
+---
+
+### 1.1 VPC y Security Groups
+
+- [ ] 1.1.1 Identificar la VPC por defecto de la región us-east-1 y anotar su ID en `infra/aws-resources.md`
+- [ ] 1.1.2 Crear Security Group `shopbench-rds-sg`: inbound 5432 desde el SG de Lambda; outbound permitido
+- [ ] 1.1.3 Crear Security Group `shopbench-redis-sg`: inbound 6379 desde el SG de Lambda
+- [ ] 1.1.4 Crear Security Group `shopbench-lambda-sg`: outbound a 5432 (RDS Proxy) y 6379 (Redis); sin inbound (Lambda no recibe conexiones directas)
+
+**Criterio de aceptación:**
+- Los 3 Security Groups creados con las reglas correctas.
+- IDs documentados en `infra/aws-resources.md`.
+
+---
+
+### 1.2 RDS PostgreSQL
+
+- [ ] 1.2.1 Crear instancia RDS: engine PostgreSQL 16, clase `db.t3.micro` (Free Tier elegible), 20 GB gp3, multi-AZ deshabilitado, public access NO, usuario master `shopbench_admin`, BD inicial `shopbench`, security group `shopbench-rds-sg`
+- [ ] 1.2.2 Esperar a que la instancia esté en estado `available` (toma ~10 minutos); anotar el endpoint en `infra/aws-resources.md`
+- [ ] 1.2.3 Crear un bastion host temporal (instancia EC2 t2.micro) en la misma VPC o usar AWS Systems Manager Session Manager para conectar a RDS y ejecutar el `init.sql` del monolito (las 4 tablas: users, products, orders, order_items)
+- [ ] 1.2.4 Verificar las tablas con `psql` desde el bastion: `\dt` debe listar las 4 tablas
+
+**Criterio de aceptación:**
+- RDS accesible desde el bastion en el endpoint documentado.
+- Las 4 tablas existen con los mismos índices que el monolito.
+
+---
+
+### 1.3 RDS Proxy (CRÍTICO para Lambda)
+
+- [ ] 1.3.1 Crear secret en AWS Secrets Manager `shopbench/rds/credentials` con `{username, password}` del usuario master de RDS
+- [ ] 1.3.2 Crear IAM Role `shopbench-rds-proxy-role` con política para leer el secret
+- [ ] 1.3.3 Crear RDS Proxy `shopbench-proxy`: target la instancia RDS, autenticación vía Secrets Manager, IAM authentication habilitado, max connections 100, security group `shopbench-rds-sg`
+- [ ] 1.3.4 Esperar a que el proxy esté `available`; anotar endpoint del proxy (NO confundir con endpoint directo de RDS)
+- [ ] 1.3.5 **Justificación experimental:** documentar en `docs/rds-proxy-rationale.md` por qué se usa RDS Proxy: las Lambdas crean conexiones nuevas en cada invocación, lo que satura RDS sin proxy. RDS Proxy es prácticamente obligatorio para serverless con SQL.
+
+**Criterio de aceptación:**
+- RDS Proxy creado y `available`.
+- Las Lambdas se conectarán al endpoint del proxy, NO directamente a RDS.
+
+---
+
+### 1.4 ElastiCache Redis
+
+- [ ] 1.4.1 Crear cluster ElastiCache: engine Redis 7.2, node type `cache.t3.micro` (Free Tier por 12 meses), 1 nodo, security group `shopbench-redis-sg`, subnet group por defecto
+- [ ] 1.4.2 Esperar a que el cluster esté `available`; anotar endpoint en `infra/aws-resources.md`
+
+**Criterio de aceptación:**
+- Cluster Redis accesible desde Lambda en el endpoint documentado.
+
+---
+
+### 1.5 Gestión de costos
+
+- [ ] 1.5.1 Configurar alarma de CloudWatch Billing: alerta cuando costos del mes superen USD 10
+- [ ] 1.5.2 Documentar en `docs/cost-management.md` el procedimiento para apagar/encender recursos entre sesiones: detener RDS (stop, no terminate), detener ElastiCache (no se puede pausar — eliminar y recrear con snapshot si se quiere ahorrar)
+- [ ] 1.5.3 Crear script `scripts/aws-stop-all.sh` que detiene RDS y elimina ElastiCache. Crear `scripts/aws-start-all.sh` que enciende RDS
+
+**Criterio de aceptación:**
+- Alarma de billing creada.
+- Scripts probados de detención y arranque funcionan.
+
+---
+
+## Fase 2 — Layer Compartido y Código Común
+
+**Objetivo:** Crear un Lambda Layer con código compartido (conexión a BD, conexión a Redis, validación JWT, error handlers, utilidades) que las 14 Lambdas reutilizarán. Sin este layer, cada Lambda duplicaría 200+ KB de dependencias.
+
+**Dependencias previas:** Fase 1 completada. Endpoints de RDS Proxy y ElastiCache disponibles.
+
+---
+
+### 2.1 Estructura del layer
+
+- [ ] 2.1.1 Crear `src/layer/nodejs/`: estructura estándar de Lambda Layer (la carpeta `nodejs/` es obligatoria para que Node.js resuelva los módulos)
+- [ ] 2.1.2 Crear `src/layer/nodejs/package.json` con dependencias compartidas: `sequelize`, `pg`, `redis`, `bcrypt`, `jsonwebtoken`, `joi`, `pdfkit`, `winston`, `csv-parser`
+- [ ] 2.1.3 Ejecutar `cd src/layer/nodejs && npm install --production` para instalar dependencias
+
+**Criterio de aceptación:**
+- `src/layer/nodejs/node_modules/` contiene todas las dependencias compartidas.
+
+---
+
+### 2.2 Código compartido en src/lib/
+
+- [ ] 2.2.1 Crear `src/lib/db.ts`: factory de Sequelize que reutiliza la conexión entre invocaciones (variable global fuera del handler para que persista en warm starts), apunta al endpoint del RDS Proxy
+- [ ] 2.2.2 Crear `src/lib/redis.ts`: factory de cliente Redis con reutilización de conexión entre invocaciones
+- [ ] 2.2.3 Crear `src/lib/jwt.ts`: funciones `signToken`, `verifyToken` con el `JWT_SECRET` desde variable de entorno
+- [ ] 2.2.4 Crear `src/lib/auth-guard.ts`: función `requireAuth(event)` que extrae el token del header, lo verifica y retorna el payload del usuario; lanza error si no es válido
+- [ ] 2.2.5 Crear `src/lib/response.ts`: helpers `ok(body)`, `created(body)`, `badRequest(message)`, `unauthorized()`, `notFound()`, `serverError()` que retornan estructuras estándar de API Gateway HTTP API
+- [ ] 2.2.6 Crear `src/lib/logger.ts`: logger Winston configurado para CloudWatch (JSON structured logs)
+- [ ] 2.2.7 Crear `src/lib/error-handler.ts`: wrapper de handler `withErrorHandler(handler)` que captura excepciones y devuelve respuesta JSON estructurada
+
+**Criterio de aceptación:**
+- Cada módulo de `src/lib/` se importa correctamente desde un handler de Lambda.
+- La conexión a BD se reutiliza entre invocaciones warm (verificable en logs).
+
+---
+
+### 2.3 Modelos Sequelize
+
+- [ ] 2.3.1 Crear `src/lib/models/User.ts`, `Product.ts`, `Order.ts`, `OrderItem.ts` — idénticos al monolito
+- [ ] 2.3.2 Crear `src/lib/models/index.ts` con las asociaciones
+- [ ] 2.3.3 Verificar que los modelos compilan con `tsc --noEmit`
+
+**Criterio de aceptación:**
+- Los modelos son funcionalmente equivalentes al monolito.
+
+---
+
+## Fase 3 — Configuración Base de Serverless Framework
+
+**Objetivo:** Configurar `serverless.yml` con todos los parámetros comunes (provider, runtime, VPC, layers, IAM, variables de entorno) que las 14 Lambdas heredarán.
+
+**Dependencias previas:** Fase 2 completada.
+
+---
+
+### 3.1 serverless.yml base
+
+- [ ] 3.1.1 Crear `serverless.yml` con `service: shopbench-serverless`, `frameworkVersion: '3'`, `provider.name: aws`, `provider.runtime: nodejs20.x`, `provider.region: us-east-1`, `provider.stage: ${opt:stage, 'dev'}`
+- [ ] 3.1.2 Configurar `provider.httpApi`: API Gateway HTTP API (no REST API, es más barata y rápida); CORS habilitado
+- [ ] 3.1.3 Configurar `provider.environment` con variables comunes: `NODE_ENV`, `JWT_SECRET`, `BCRYPT_ROUNDS=10`, `DB_HOST` (endpoint del RDS Proxy), `DB_NAME`, `REDIS_HOST`, `REDIS_TTL_PRODUCTS=300`, `REDIS_TTL_REPORTS=600`
+- [ ] 3.1.4 Configurar `provider.vpc`: securityGroupIds del lambda-sg, subnetIds de las subnets privadas de la VPC default
+- [ ] 3.1.5 Configurar `provider.iamRoleStatements`: permisos para Secrets Manager (leer credenciales RDS), CloudWatch Logs, X-Ray
+
+**Criterio de aceptación:**
+- `serverless print --stage dev` muestra la configuración resuelta sin errores.
+
+---
+
+### 3.2 Layer y plugins
+
+- [ ] 3.2.1 Definir el layer en `serverless.yml`: `layers.common.path: src/layer`, `layers.common.compatibleRuntimes: [nodejs20.x]`
+- [ ] 3.2.2 Configurar plugins: `serverless-esbuild` (para compilar TS), `serverless-offline` (para desarrollo local), `serverless-prune-plugin` (mantiene solo las últimas 3 versiones de cada Lambda)
+- [ ] 3.2.3 Configurar `custom.esbuild`: `bundle: true`, `minify: false`, `sourcemap: true`, `target: node20`, `external: ['sequelize', 'pg', 'redis', 'bcrypt', 'pdfkit']` (las dependencias del layer se marcan como external)
+
+**Criterio de aceptación:**
+- `serverless package --stage dev` genera artefactos en `.serverless/` sin errores.
+- El tamaño de cada Lambda zip es menor a 1 MB (las dependencias pesadas están en el layer).
+
+---
+
+### 3.3 Despliegue inicial del layer
+
+- [ ] 3.3.1 Desplegar solo el layer: `serverless deploy --stage dev` (en este punto sin funciones, solo el layer)
+- [ ] 3.3.2 Verificar en AWS Console que el layer `shopbench-serverless-dev-common` fue creado y que su versión es 1
+
+**Criterio de aceptación:**
+- Layer publicado en AWS.
+- ARN del layer documentado en `infra/aws-resources.md`.
+
+---
+
+## Fase 4 — Lambdas de Autenticación
+
+**Objetivo:** Implementar las 3 Lambdas de autenticación, desplegarlas y verificarlas en AWS. Es el primer dominio porque las Lambdas de catálogo, pedidos y reportes dependen de JWTs emitidos aquí.
+
+**Dependencias previas:** Fase 3 completada. Layer desplegado.
+
+---
+
+### 4.1 Lambda auth-register
+
+- [ ] 4.1.1 Crear `src/functions/auth/register.ts`: handler `(event) => Promise<APIGatewayProxyResult>` que parsea body, valida con Joi, hashea password con bcrypt, persiste en RDS via Sequelize, retorna `{ user, token }`
+- [ ] 4.1.2 Envolver el handler con `withErrorHandler` para manejo centralizado
+- [ ] 4.1.3 Configurar la función en `serverless.yml`: name `auth-register`, handler `src/functions/auth/register.handler`, memory 512, timeout 10, event `httpApi: POST /auth/register`, layer `common`
+- [ ] 4.1.4 Desplegar: `serverless deploy function --function auth-register --stage dev`
+
+**Criterio de aceptación:**
+- `curl POST https://<api-id>.execute-api.us-east-1.amazonaws.com/auth/register` con body válido retorna HTTP 201 y token.
+
+---
+
+### 4.2 Lambda auth-login
+
+- [ ] 4.2.1 Crear `src/functions/auth/login.ts`: parsea body, busca usuario por email en RDS, compara password con bcrypt, emite JWT
+- [ ] 4.2.2 Configurar función en serverless.yml: memory 512, timeout 10, event `POST /auth/login`
+- [ ] 4.2.3 Desplegar y probar con curl
+
+**Criterio de aceptación:**
+- `POST /auth/login` con credenciales válidas retorna JWT.
+- Credenciales inválidas retornan HTTP 401.
+
+---
+
+### 4.3 Lambda auth-me
+
+- [ ] 4.3.1 Crear `src/functions/auth/me.ts`: usa `requireAuth(event)` del layer para extraer y validar el token, retorna perfil del usuario sin password_hash
+- [ ] 4.3.2 Configurar función en serverless.yml: memory 256, timeout 5, event `GET /auth/me`
+- [ ] 4.3.3 Desplegar y probar con curl usando el token de la Lambda login
+
+**Criterio de aceptación:**
+- `GET /auth/me` con token válido retorna perfil.
+- Sin token retorna HTTP 401.
+
+---
+
+### 4.4 Verificación end-to-end del dominio auth
+
+- [ ] 4.4.1 Ejecutar flujo completo con curl: register → login → me; documentar resultados
+- [ ] 4.4.2 Verificar en CloudWatch Logs que cada Lambda generó logs correctamente
+- [ ] 4.4.3 Verificar que las conexiones a RDS se reutilizan en warm starts: invocar la misma Lambda dos veces seguidas y comparar tiempos (la segunda debe ser significativamente más rápida)
+
+**Criterio de aceptación:**
+- Las 3 Lambdas de auth funcionan end-to-end.
+- Logs visibles en CloudWatch.
+- Warm start es notablemente más rápido que cold start (diferencia documentada).
+
+---
+
+## Fase 5 — Lambdas de Catálogo
+
+**Objetivo:** Implementar las 5 Lambdas del catálogo. La Lambda `catalog-bulk` es especialmente crítica por el procesamiento de CSV en streaming dentro de los límites de Lambda.
+
+**Dependencias previas:** Fase 4 completada. Las Lambdas de auth funcionan.
+
+---
+
+### 5.1 Lambdas de lectura: catalog-list, catalog-get, catalog-search
+
+- [ ] 5.1.1 Crear `src/functions/catalog/list.ts`: paginación con `?page=&limit=&category=`, cache Redis con clave `products:list:p{page}:l{limit}:c{category}` y TTL 300s
+- [ ] 5.1.2 Crear `src/functions/catalog/get.ts`: cache Redis con clave `products:detail:{id}`
+- [ ] 5.1.3 Crear `src/functions/catalog/search.ts`: search con ILIKE, sin cache (queries dinámicas)
+- [ ] 5.1.4 Configurar las 3 funciones en serverless.yml con sus respectivas memorias, timeouts y eventos HTTP
+- [ ] 5.1.5 Desplegar las 3 y probar con curl
+
+**Criterio de aceptación:**
+- Las 3 Lambdas devuelven datos correctos.
+- Cache hit en `catalog-list` reduce latencia (verificable comparando primera y segunda invocación).
+
+---
+
+### 5.2 Lambda catalog-create (escritura protegida)
+
+- [ ] 5.2.1 Crear `src/functions/catalog/create.ts`: protegida con `requireAuth`, valida body con Joi, persiste producto, invalida cache de listados con `redis.del('products:list:*')`
+- [ ] 5.2.2 Configurar función: memory 512, timeout 10, event `POST /products`
+- [ ] 5.2.3 Desplegar y probar
+
+**Criterio de aceptación:**
+- Solo usuarios autenticados pueden crear productos.
+- Cache de listados se invalida tras una creación exitosa.
+
+---
+
+### 5.3 Lambda catalog-bulk (CRÍTICA: CSV streaming en Lambda)
+
+- [ ] 5.3.1 **Decisión arquitectónica:** Lambda tiene límite de 6 MB de payload directo en API Gateway. Para CSVs grandes, usar el flujo: cliente sube CSV a S3 (presigned URL) → Lambda recibe notificación con la S3 key → descarga y procesa con stream. Documentar este flujo en `docs/bulk-upload-flow.md`
+- [ ] 5.3.2 Crear bucket S3 `shopbench-csv-uploads-${stage}` con lifecycle de 24h (los archivos se borran automáticamente)
+- [ ] 5.3.3 Crear Lambda `catalog-bulk-presign` (función adicional, NO contada en las 14 originales): genera presigned URL para subida a S3. Retorna `{ uploadUrl, s3Key }`
+- [ ] 5.3.4 Crear `src/functions/catalog/bulk.ts`: recibe `{ s3Key }` en body, descarga de S3 con stream, procesa con csv-parser, inserta en lotes de 100 con `Product.bulkCreate`
+- [ ] 5.3.5 Configurar función: memory 1024, timeout 60, IAM con permiso `s3:GetObject` sobre el bucket
+- [ ] 5.3.6 Probar con CSV de 500 productos: presign → upload → bulk
+- [ ] 5.3.7 **Documentar en `docs/bulk-upload-flow.md` la justificación experimental:** esta arquitectura es diferente al monolito y microservicios (que aceptan multipart directo), pero es la opción correcta para serverless porque preserva la idempotencia, evita el límite de payload, y permite procesar archivos más grandes. Esta diferencia es esperada y forma parte de las diferencias legítimas entre arquitecturas.
+
+**Criterio de aceptación:**
+- Bulk upload funciona end-to-end con 500 productos.
+- Diferencia arquitectónica documentada en docs.
+
+---
+
+### 5.4 Verificación end-to-end del dominio catalog
+
+- [ ] 5.4.1 Ejecutar flujo: login → create product → list → search → bulk upload de un CSV pequeño
+- [ ] 5.4.2 Medir cold start de cada una de las 5 Lambdas: forzar cold start (esperar 15 minutos sin invocar) y registrar el tiempo de la primera invocación vs warm start
+
+**Criterio de aceptación:**
+- Las 5 Lambdas de catálogo funcionan.
+- Tabla preliminar de cold start documentada para las 5 Lambdas.
+
+---
+
+## Fase 6 — Lambdas de Pedidos
+
+**Objetivo:** Implementar las 4 Lambdas de pedidos. La Lambda `orders-create` es la más compleja: ejecuta la transacción ACID dentro de la conexión a RDS via RDS Proxy. La Lambda `orders-invoice` genera el PDF en memoria.
+
+**Dependencias previas:** Fase 5 completada.
+
+---
+
+### 6.1 Lambda orders-create (transacción ACID)
+
+- [ ] 6.1.1 Crear `src/functions/orders/create.ts`: protegida con requireAuth, valida items, ejecuta transacción Sequelize que verifica stock y descuenta atómicamente (UPDATE products SET stock = stock - quantity WHERE id = :id AND stock >= :quantity), inserta order y order_items, hace commit
+- [ ] 6.1.2 **Importante:** equivalente a la lógica del monolito. Se mantiene en una sola transacción porque a diferencia de microservicios, en serverless todas las Lambdas usan la misma BD RDS.
+- [ ] 6.1.3 Configurar función: memory 1024, timeout 30, event `POST /orders`
+- [ ] 6.1.4 Desplegar y probar: crear un pedido con productos existentes, verificar que el stock disminuyó
+- [ ] 6.1.5 Probar caso de stock insuficiente: el pedido debe retornar HTTP 400 y el stock NO debe modificarse (rollback funciona)
+
+**Criterio de aceptación:**
+- Pedido exitoso descuenta stock correctamente.
+- Pedido con stock insuficiente hace rollback completo.
+
+---
+
+### 6.2 Lambdas orders-get, orders-list
+
+- [ ] 6.2.1 Crear `src/functions/orders/get.ts`: query con include de OrderItem
+- [ ] 6.2.2 Crear `src/functions/orders/list.ts`: lista pedidos del usuario, valida que userId del param coincide con req.user.id
+- [ ] 6.2.3 Configurar funciones en serverless.yml
+- [ ] 6.2.4 Desplegar y probar
+
+**Criterio de aceptación:**
+- Las 2 Lambdas funcionan.
+- Usuarios no pueden ver pedidos de otros usuarios.
+
+---
+
+### 6.3 Lambda orders-invoice (generación de PDF)
+
+- [ ] 6.3.1 Crear `src/functions/orders/invoice.ts`: busca orden con sus items, genera PDF con PDFKit en memoria como Buffer, retorna respuesta con `Content-Type: application/pdf` y body en base64 (API Gateway requiere base64 para binarios)
+- [ ] 6.3.2 Configurar API Gateway HTTP API para devolver respuestas binarias: en serverless.yml, configurar `provider.httpApi.payload: '2.0'` y en el handler retornar `isBase64Encoded: true`
+- [ ] 6.3.3 Configurar función: memory 1024, timeout 30, event `POST /orders/invoice`
+- [ ] 6.3.4 Desplegar y probar: invocar con orderId válido, descargar y verificar el PDF
+
+**Criterio de aceptación:**
+- PDF se genera correctamente y se descarga válido (abre en visor PDF).
+
+---
+
+### 6.4 Verificación end-to-end del dominio orders
+
+- [ ] 6.4.1 Ejecutar flujo: login → create order → get order → list user orders → generate invoice
+- [ ] 6.4.2 Medir cold start de cada Lambda del dominio
+- [ ] 6.4.3 Verificar en CloudWatch que `orders-create` mantiene latencias razonables (la transacción ACID no se cuelga)
+
+**Criterio de aceptación:**
+- Las 4 Lambdas de pedidos funcionan end-to-end.
+
+---
+
+## Fase 7 — Lambdas de Reportes
+
+**Objetivo:** Implementar las 2 Lambdas de reportes con cache Redis agresivo. Estas son las Lambdas con mayor consumo de RAM porque procesan agregaciones SQL pesadas.
+
+**Dependencias previas:** Fase 6 completada. Datos de pedidos disponibles (idealmente seed ejecutado).
+
+---
+
+### 7.1 Lambda reports-sales
+
+- [ ] 7.1.1 Crear `src/functions/reports/sales.ts`: valida startDate y endDate, intenta cache Redis con clave `reports:sales:{startDate}:{endDate}`, si miss ejecuta query SQL raw de agregación por día, guarda en Redis con TTL 600s
+- [ ] 7.1.2 Configurar función: memory 1024, timeout 30, event `GET /reports/sales`
+- [ ] 7.1.3 Desplegar y probar con rango de un mes
+
+**Criterio de aceptación:**
+- Primera invocación: latencia > 200ms (query SQL).
+- Segunda invocación: latencia < 50ms (cache hit).
+
+---
+
+### 7.2 Lambda reports-top
+
+- [ ] 7.2.1 Crear `src/functions/reports/top.ts`: valida limit (default 10, max 50), cache Redis, query con GROUP BY product_id y JOIN a products
+- [ ] 7.2.2 Configurar función: memory 1024, timeout 30, event `GET /reports/top-products`
+- [ ] 7.2.3 Desplegar y probar
+
+**Criterio de aceptación:**
+- Lambda devuelve top productos ordenados correctamente.
+
+---
+
+### 7.3 Invalidación de cache desde orders-create
+
+- [ ] 7.3.1 Modificar `src/functions/orders/create.ts` para invalidar `reports:*` en Redis tras crear un pedido exitoso
+- [ ] 7.3.2 Re-desplegar `orders-create`
+- [ ] 7.3.3 Probar: ejecutar reports-sales → crear un pedido → re-ejecutar reports-sales y verificar que recalcula (no devuelve cached)
+
+**Criterio de aceptación:**
+- Cache se invalida correctamente tras nuevos pedidos.
+
+---
+
+### 7.4 Verificación end-to-end del dominio reports
+
+- [ ] 7.4.1 Ejecutar las 2 Lambdas con datos reales y comparar los resultados con el monolito (deben ser equivalentes)
+- [ ] 7.4.2 Medir cold start de ambas Lambdas
+
+**Criterio de aceptación:**
+- Las 2 Lambdas de reportes funcionan.
+- Equivalencia con monolito verificada.
+
+---
+
+## Fase 8 — Despliegue Completo y Verificación End-to-End
+
+**Objetivo:** Desplegar las 14 Lambdas + bucket S3 + presign Lambda como un solo stack de CloudFormation. Verificar que todo el sistema funciona como un conjunto cohesivo.
+
+**Dependencias previas:** Fases 4–7 completadas.
+
+---
+
+### 8.1 Despliegue unificado
+
+- [ ] 8.1.1 Ejecutar `serverless deploy --stage dev` (despliegue completo, no incremental); registrar el tiempo total desde el comando hasta que CloudFormation reporta `CREATE_COMPLETE` o `UPDATE_COMPLETE`. **Esta es la métrica de tiempo de despliegue de serverless para H3.**
+- [ ] 8.1.2 Verificar en AWS Console que las 14 Lambdas + 1 Lambda presign están desplegadas
+- [ ] 8.1.3 Verificar que el API Gateway HTTP API tiene 15 rutas configuradas (14 endpoints + presign)
+- [ ] 8.1.4 Documentar el endpoint base de API Gateway en `infra/aws-resources.md`
+
+**Criterio de aceptación:**
+- Stack CloudFormation `shopbench-serverless-dev` en estado COMPLETE.
+- Tiempo de despliegue documentado.
+
+---
+
+### 8.2 Smoke test end-to-end
+
+- [ ] 8.2.1 Crear script `scripts/smoke-test.sh` que ejecuta con curl: register → login → create product → list products → create order → get invoice → reports/sales → reports/top-products
+- [ ] 8.2.2 Ejecutar el smoke test y verificar que todos los pasos devuelven los códigos HTTP esperados
+- [ ] 8.2.3 Documentar el resultado del smoke test
+
+**Criterio de aceptación:**
+- Smoke test pasa los 8 pasos.
+
+---
+
+### 8.3 Configuración de etapas (dev vs prod)
+
+- [ ] 8.3.1 Documentar en `docs/stages.md` la diferencia entre stages: `dev` (para desarrollo, sin alarmas), `prod` (para mediciones experimentales finales, con alarmas y métricas detalladas)
+- [ ] 8.3.2 Crear archivo `.env.deploy.dev` y `.env.deploy.prod` con variables específicas por stage
+
+**Criterio de aceptación:**
+- Documentación de stages disponible.
+
+---
+
+## Fase 9 — Seed de Datos en RDS
+
+**Objetivo:** Poblar la base de datos RDS con los mismos volúmenes que el monolito y microservicios (1,000 usuarios, 5,000 productos, 10,000 pedidos) para garantizar comparación justa.
+
+**Dependencias previas:** Fase 8 completada. RDS accesible.
+
+---
+
+### 9.1 Estrategia de seed
+
+- [ ] 9.1.1 Crear `scripts/seed/` con los mismos archivos del monolito: `generate-users.ts`, `generate-products.ts`, `generate-orders.ts`, `seed-db.ts`
+- [ ] 9.1.2 Usar `faker.seed(42)` para garantizar reproducibilidad (mismo dataset que monolito y microservicios)
+- [ ] 9.1.3 Configurar conexión al RDS directo (no via proxy) para seed: el proxy tiene límite de conexiones que ralentiza el seed batch. El seed se ejecuta una sola vez, no requiere proxy.
+
+**Criterio de aceptación:**
+- Scripts de seed disponibles en el repositorio.
+
+---
+
+### 9.2 Ejecución del seed
+
+- [ ] 9.2.1 Conectar al RDS directo desde el bastion (o vía SSM tunnel desde local) y ejecutar el seed
+- [ ] 9.2.2 Verificar: 1,000 usuarios, 5,000 productos, 10,000 pedidos
+- [ ] 9.2.3 Comparar conteos con monolito y microservicios — deben ser idénticos
+
+**Criterio de aceptación:**
+- BD poblada con los mismos volúmenes que las otras dos arquitecturas.
+
+---
+
+### 9.3 Documentación
+
+- [ ] 9.3.1 Documentar en `docs/seed-execution.md` el procedimiento exacto de seed y los conteos finales
+- [ ] 9.3.2 Documentar el tiempo de ejecución del seed (puede ser referencia para futuras réplicas del experimento)
+- [ ] 9.3.3 Crear backup snapshot de RDS post-seed para poder restaurar el estado limpio si es necesario
+
+**Criterio de aceptación:**
+- Procedimiento documentado.
+- Snapshot de RDS creado y nombre documentado.
+
+---
+
+## Fase 10 — Observabilidad: CloudWatch, X-Ray, Lambda Insights
+
+**Objetivo:** Configurar las herramientas de observabilidad nativas de AWS para recolectar las métricas experimentales. A diferencia del monolito y microservicios (Prometheus + Grafana), serverless usa CloudWatch porque es la herramienta nativa y porque medir Lambda con Prometheus tendría overhead artificial.
+
+**Dependencias previas:** Fase 8 completada.
+
+---
+
+### 10.1 CloudWatch Metrics por Lambda
+
+- [ ] 10.1.1 Habilitar métricas detalladas en serverless.yml: `provider.tracing.lambda: true`, `provider.tracing.apiGateway: true`
+- [ ] 10.1.2 Verificar que cada Lambda emite automáticamente: Invocations, Duration, Errors, Throttles, ConcurrentExecutions
+- [ ] 10.1.3 Crear dashboard CloudWatch `shopbench-serverless-overview` con paneles: invocaciones por endpoint, duración p95 por endpoint, errores por endpoint, cold starts (filtrado por `@type = "REPORT" and @duration > 1000`)
+
+**Criterio de aceptación:**
+- Dashboard creado y muestra datos tras invocar Lambdas.
+
+---
+
+### 10.2 Lambda Insights
+
+- [ ] 10.2.1 Habilitar Lambda Insights agregando layer de CloudWatch Lambda Insights a cada Lambda. Documentar el ARN del layer (varía por región: para us-east-1, formato `arn:aws:lambda:us-east-1:580247275435:layer:LambdaInsightsExtension:53`)
+- [ ] 10.2.2 Re-desplegar las 14 Lambdas con el nuevo layer
+- [ ] 10.2.3 Verificar que CloudWatch Logs Insights muestra métricas de CPU y memoria por invocación
+
+**Criterio de aceptación:**
+- Lambda Insights activo en las 14 Lambdas.
+
+---
+
+### 10.3 X-Ray para tracing
+
+- [ ] 10.3.1 Verificar que X-Ray está habilitado vía `provider.tracing.lambda: true`
+- [ ] 10.3.2 Ejecutar un flujo completo (login → create order → invoice) y verificar en X-Ray el trace end-to-end, incluyendo el tiempo gastado en RDS y Redis
+- [ ] 10.3.3 Documentar capturas de pantalla representativas para anexar al documento de tesis
+
+**Criterio de aceptación:**
+- Traces visibles en X-Ray Service Map.
+
+---
+
+### 10.4 Logs estructurados
+
+- [ ] 10.4.1 Verificar que todos los logs son JSON estructurados (usando winston desde el layer)
+- [ ] 10.4.2 Configurar CloudWatch Logs Insights queries de uso común y guardarlas: "Cold starts por Lambda", "P95 latency por endpoint", "Error rate por endpoint"
+
+**Criterio de aceptación:**
+- Queries guardadas y reutilizables.
+
+---
+
+## Fase 11 — Scripts k6 Adaptados y Medición de Cold Start
+
+**Objetivo:** Adaptar los 4 escenarios k6 para apuntar al endpoint de API Gateway. Implementar también un escenario específico para medir cold start, que es la métrica diferencial de serverless.
+
+**Dependencias previas:** Fase 10 completada. Stack desplegado y poblado.
+
+---
+
+### 11.1 Adaptación de scripts k6
+
+- [ ] 11.1.1 Crear `k6/config/api.js` con `BASE_URL` apuntando al endpoint de API Gateway
+- [ ] 11.1.2 Adaptar `k6/helpers/auth.js` y `data-generator.js` (mismo código que monolito, solo cambia URL)
+- [ ] 11.1.3 Adaptar Escenario 1 (carga baja): mismo flujo, mismo perfil de stages
+- [ ] 11.1.4 Adaptar Escenario 2 (carga media)
+- [ ] 11.1.5 Adaptar Escenario 3 (carga alta con orders + invoices)
+- [ ] 11.1.6 Adaptar Escenario 4 (bulk): usa el nuevo flujo presign + upload + bulk (diferente al monolito)
+
+**Criterio de aceptación:**
+- Los 4 escenarios apuntan a API Gateway.
+- Escenario 4 maneja correctamente el flujo de 2 pasos.
+
+---
+
+### 11.2 Escenario específico de cold start
+
+- [ ] 11.2.1 Crear `k6/scenarios/cold-start-measurement.js`: invoca cada uno de los 14 endpoints UNA VEZ con espacio de 15 minutos entre cada uno (forzando cold start en cada Lambda)
+- [ ] 11.2.2 Alternativa más práctica: usar AWS CLI `aws lambda update-function-configuration` para forzar redespliegue de cada Lambda inmediatamente antes de invocarla (esto invalida el contenedor warm y fuerza cold start)
+- [ ] 11.2.3 Registrar el tiempo de respuesta de la primera invocación de cada Lambda como su cold start time
+- [ ] 11.2.4 Repetir 5 veces el proceso y calcular promedio, mediana y percentil 95 de cold start por Lambda
+
+**Criterio de aceptación:**
+- Cold start medido para las 14 Lambdas con muestreo estadístico válido (mínimo 5 muestras por Lambda).
+
+---
+
+### 11.3 Ejecución de los 4 escenarios + cold start
+
+- [ ] 11.3.1 Ejecutar Escenario 1 y guardar resultados en `k6/results/serverless-scenario-1.json`
+- [ ] 11.3.2 Ejecutar Escenario 2 y guardar resultados
+- [ ] 11.3.3 Ejecutar Escenario 3 y guardar resultados (registrar también el comportamiento de concurrent executions en CloudWatch durante el pico)
+- [ ] 11.3.4 Ejecutar Escenario 4 y guardar resultados
+- [ ] 11.3.5 Ejecutar la medición de cold start y guardar resultados en `k6/results/serverless-cold-start.json`
+- [ ] 11.3.6 Documentar en `README.md` la tabla de resultados serverless
+
+**Criterio de aceptación:**
+- Los 5 conjuntos de resultados están en `k6/results/`.
+- Tabla preliminar en README.
+
+---
+
+## Fase 12 — Mediciones Experimentales y Captura de Costos
+
+**Objetivo:** Completar la captura de las 8 métricas del marco experimental + cold start específico de serverless. Calcular el costo operativo real basado en los datos de CloudWatch y AWS Billing.
+
+**Dependencias previas:** Fase 11 completada.
+
+---
+
+### 12.1 Captura de métricas operativas
+
+- [ ] 12.1.1 Para cada uno de los 4 escenarios, extraer de CloudWatch: invocaciones totales, duración promedio, p95, p99, errors, throttles, memoria máxima usada (Lambda Insights)
+- [ ] 12.1.2 Calcular throughput (RPS) por escenario: invocaciones / duración del escenario
+- [ ] 12.1.3 Calcular tasa de errores por escenario
+- [ ] 12.1.4 Calcular CPU/RAM promedio usando los datos de Lambda Insights (memoria provisionada vs memoria usada)
+
+**Criterio de aceptación:**
+- Tabla maestra con todas las métricas para los 4 escenarios.
+
+---
+
+### 12.2 Captura de costos
+
+- [ ] 12.2.1 Esperar 24 horas después de las pruebas (AWS Billing tiene latencia de aproximadamente 24h para reflejar costos)
+- [ ] 12.2.2 Consultar AWS Cost Explorer filtrando por el periodo exacto del experimento; desglosar por servicio: Lambda, API Gateway, RDS, ElastiCache, CloudWatch, X-Ray, Data Transfer
+- [ ] 12.2.3 Calcular costo total por escenario y costo por 1,000 requests
+- [ ] 12.2.4 Comparar contra costos de monolito (EC2) y microservicios (EC2 t3.xlarge): generar tabla comparativa de costo por 1,000 requests entre las 3 arquitecturas
+- [ ] 12.2.5 Documentar en `docs/cost-breakdown.md` el desglose detallado
+
+**Criterio de aceptación:**
+- Costo total del experimento documentado.
+- Costo por 1,000 requests calculado para cada escenario.
+- Comparación tri-arquitectura disponible.
+
+---
+
+### 12.3 Tabla maestra de resultados
+
+- [ ] 12.3.1 Completar la tabla maestra final en `docs/serverless-results.md` con: throughput, p95 latency, CPU promedio, RAM usada, error rate, tiempo de despliegue, costo por hora estimado, cold start promedio y p95
+- [ ] 12.3.2 Generar versión visual de la tabla en `docs/results-comparison.md` con las 3 arquitecturas lado a lado para cada métrica
+- [ ] 12.3.3 **Hallazgos preliminares:** documentar en `docs/preliminary-findings.md` los hallazgos cualitativos: en qué escenarios serverless gana, en cuáles pierde, qué métricas son las más diferentes entre arquitecturas
+
+**Criterio de aceptación:**
+- Tabla maestra completa.
+- Tabla comparativa tri-arquitectura disponible.
+
+---
+
+## Fase 13 — Validación de Equivalencia y Comparativa Final
+
+**Objetivo:** Validar que la arquitectura serverless produce los mismos resultados funcionales que monolito y microservicios. Generar la comparativa final que constituirá el cuerpo de evidencia experimental de la tesis.
+
+**Dependencias previas:** Fase 12 completada.
+
+---
+
+### 13.1 Suite de pruebas de equivalencia tri-arquitectura
+
+- [ ] 13.1.1 Crear `tests/equivalence/register-login.test.ts`: registrar el mismo usuario en las 3 arquitecturas, verificar JWTs equivalentes
+- [ ] 13.1.2 Crear `tests/equivalence/catalog-search.test.ts`: misma búsqueda en las 3 → mismos productos retornados
+- [ ] 13.1.3 Crear `tests/equivalence/order-creation.test.ts`: crear el mismo pedido en las 3 → mismo total, mismo descuento de stock
+- [ ] 13.1.4 Crear `tests/equivalence/invoice-pdf.test.ts`: validar que los datos del PDF son equivalentes (no el binario, que difiere por timestamps)
+- [ ] 13.1.5 Crear `tests/equivalence/reports.test.ts`: mismo rango de fechas en las 3 → mismos totales agregados
+- [ ] 13.1.6 Ejecutar la suite y documentar resultados
+
+**Criterio de aceptación:**
+- Las 5 pruebas pasan al 100% en las 3 arquitecturas.
+- Cualquier discrepancia documentada y justificada.
+
+---
+
+### 13.2 Diferencias arquitectónicas legítimas
+
+- [ ] 13.2.1 Documentar en `docs/architectural-differences-final.md` las diferencias técnicas no funcionales entre las 3 arquitecturas que impactan métricas pero NO equivalencia: bulk upload usa S3 en serverless (no multipart directo); microservicios usa REST sync vs monolito usa función directa; serverless no tiene Prometheus (usa CloudWatch)
+- [ ] 13.2.2 Justificar técnicamente cada diferencia en el contexto experimental
+- [ ] 13.2.3 Esto es crítico para la validez de la tesis: las diferencias deben ser explicables como inherentes al paradigma, no como decisiones arbitrarias
+
+**Criterio de aceptación:**
+- Documento de diferencias completo con justificación técnica por cada caso.
+
+---
+
+### 13.3 Tabla maestra comparativa de las 3 arquitecturas
+
+- [ ] 13.3.1 Generar `docs/final-comparison-table.md` con la tabla maestra: por cada métrica (throughput, p95, CPU, RAM, error rate, deploy time, cost per 1000 reqs, cold start) y por cada escenario, mostrar los 3 valores (monolito, microservicios, serverless)
+- [ ] 13.3.2 Calcular diferencias porcentuales: serverless vs monolito, microservicios vs monolito, serverless vs microservicios
+- [ ] 13.3.3 Identificar el ganador por métrica y por escenario
+
+**Criterio de aceptación:**
+- Tabla maestra completa con valores numéricos.
+- Análisis preliminar de ganadores por métrica.
+
+---
+
+### 13.4 Validación de hipótesis del marco experimental
+
+- [ ] 13.4.1 Evaluar H1 (rendimiento bajo carga) usando los datos de los 4 escenarios: confirmar o refutar con evidencia numérica
+- [ ] 13.4.2 Evaluar H2 (costo operativo y escalabilidad): confirmar o refutar
+- [ ] 13.4.3 Evaluar H3 (complejidad de implementación y tiempo de despliegue): confirmar o refutar
+- [ ] 13.4.4 Documentar en `docs/hypothesis-evaluation.md` la conclusión sobre cada hipótesis con datos que la respaldan
+
+**Criterio de aceptación:**
+- Las 3 hipótesis evaluadas con evidencia experimental.
+- Conclusiones documentadas listas para incluir en el documento de tesis.
+
+---
+
+### 13.5 Cierre del proyecto experimental
+
+- [ ] 13.5.1 Backup completo: snapshot final de RDS, export de logs de CloudWatch, export de métricas de Grafana de las arquitecturas anteriores, copia de todos los resultados k6
+- [ ] 13.5.2 Generar `docs/executive-summary.md`: resumen ejecutivo de 2-3 páginas con hallazgos principales, listo para anexar a la tesis
+- [ ] 13.5.3 **Crítico:** apagar todos los recursos AWS pagos para no incurrir en costos adicionales: detener RDS, eliminar ElastiCache, eliminar Lambdas si ya no se usarán, eliminar API Gateway si ya no se usará
+- [ ] 13.5.4 Etiquetar el repositorio Git con `v1.0-serverless-final` y `v1.0-experiment-complete`
+- [ ] 13.5.5 Marcar el checklist como completado al 100%
+
+**Criterio de aceptación:**
+- Backups disponibles.
+- Recursos AWS apagados.
+- Tags de Git creados.
+- Resumen ejecutivo disponible.
+- El experimento experimental tri-arquitectura está formalmente concluido.
+
+---
+
+## Resumen Final de Fases
+
+| Fase | Nombre | Tareas | Completadas | Pendientes |
+|------|--------|--------|-------------|------------|
+| 0 | Workspace y AWS | 13 | 1 | 12 |
+| 1 | RDS, ElastiCache, RDS Proxy | 15 | 0 | 15 |
+| 2 | Layer compartido | 13 | 0 | 13 |
+| 3 | Serverless Framework base | 11 | 0 | 11 |
+| 4 | Lambdas auth | 14 | 0 | 14 |
+| 5 | Lambdas catálogo | 17 | 0 | 17 |
+| 6 | Lambdas pedidos | 16 | 0 | 16 |
+| 7 | Lambdas reportes | 11 | 0 | 11 |
+| 8 | Despliegue y verificación | 12 | 0 | 12 |
+| 9 | Seed RDS | 9 | 0 | 9 |
+| 10 | Observabilidad | 10 | 0 | 10 |
+| 11 | k6 y cold start | 15 | 0 | 15 |
+| 12 | Mediciones y costos | 13 | 0 | 13 |
+| 13 | Equivalencia y comparativa final | 18 | 0 | 18 |
+| **TOTAL** | | **187** | **1** | **186** |
+
+---
+
+*Documento generado para uso exclusivo del agente de IA desarrollador de ShopBench Serverless. Referencias: `shopbench_plan_implementacion.md` v1.0, `CHECKLIST_DESARROLLO_SHOPBENCH_MONOLITH.md`, y `CHECKLIST_DESARROLLO_SHOPBENCH_MICROSERVICES.md`.*
