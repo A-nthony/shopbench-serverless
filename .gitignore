@@ -1,0 +1,7 @@
+node_modules/
+dist/
+.env
+.serverless/
+logs/
+k6/results/
+.env.deploy

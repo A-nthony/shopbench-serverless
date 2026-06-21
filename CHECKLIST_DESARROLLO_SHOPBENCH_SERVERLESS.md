@@ -54,13 +54,13 @@ Cada endpoint del marco experimental es una Lambda independiente. Esto permite m
 
 ## Estado General
 
-> **Progreso total: 0.5%**
+> **Progreso total: 4.3%**
 
 | Indicador        | Valor |
 |------------------|-------|
 | Total de tareas  | 187   |
-| Completadas      | 1     |
-| Pendientes       | 186   |
+| Completadas      | 8     |
+| Pendientes       | 179   |
 | Fases totales    | 14 (Fase 0 → Fase 13) |
 
 ---
@@ -97,10 +97,10 @@ Cada endpoint del marco experimental es una Lambda independiente. Esto permite m
 ### 0.1 Repositorio y estructura
 
 - [x] 0.1.1 Crear repositorio Git nuevo `shopbench-serverless` (independiente del monolito y microservicios)
-- [ ] 0.1.2 Crear estructura raíz: `src/functions/`, `src/layer/`, `src/lib/`, `infra/`, `scripts/`, `k6/`, `docs/`
-- [ ] 0.1.3 Dentro de `src/functions/`, crear 4 subdirectorios: `auth/`, `catalog/`, `orders/`, `reports/`
-- [ ] 0.1.4 Configurar `.gitignore` raíz: `node_modules/`, `dist/`, `.env`, `.serverless/`, `logs/`, `k6/results/`, `.env.deploy`
-- [ ] 0.1.5 Crear `README.md` raíz: descripción del proyecto, lista de las 14 Lambdas, requisitos AWS, comandos de despliegue
+- [x] 0.1.2 Crear estructura raíz: `src/functions/`, `src/layer/`, `src/lib/`, `infra/`, `scripts/`, `k6/`, `docs/`
+- [x] 0.1.3 Dentro de `src/functions/`, crear 4 subdirectorios: `auth/`, `catalog/`, `orders/`, `reports/`
+- [x] 0.1.4 Configurar `.gitignore` raíz: `node_modules/`, `dist/`, `.env`, `.serverless/`, `logs/`, `k6/results/`, `.env.deploy`
+- [x] 0.1.5 Crear `README.md` raíz: descripción del proyecto, lista de las 14 Lambdas, requisitos AWS, comandos de despliegue
 
 **Criterio de aceptación:**
 - Repositorio creado con la estructura definida.
@@ -124,9 +124,9 @@ Cada endpoint del marco experimental es una Lambda independiente. Esto permite m
 
 ### 0.3 Serverless Framework y dependencias base
 
-- [ ] 0.3.1 Instalar Serverless Framework globalmente: `npm install -g serverless@3` (versión 3 explícita, NO la 4 que es de pago)
-- [ ] 0.3.2 Inicializar proyecto: `serverless create --template aws-nodejs-typescript --path .` y ajustar archivos generados
-- [ ] 0.3.3 Instalar dependencias de desarrollo: `serverless-esbuild`, `serverless-offline`, `serverless-prune-plugin`, `@types/aws-lambda`, `typescript`, `esbuild`
+- [x] 0.3.1 Instalar Serverless Framework globalmente: `npm install -g serverless@3` (versión 3 explícita, NO la 4 que es de pago)
+- [x] 0.3.2 Inicializar proyecto: `serverless create --template aws-nodejs-typescript --path .` y ajustar archivos generados
+- [x] 0.3.3 Instalar dependencias de desarrollo: `serverless-esbuild`, `serverless-offline`, `serverless-prune-plugin`, `@types/aws-lambda`, `typescript`, `esbuild`
 
 **Criterio de aceptación:**
 - `serverless --version` devuelve 3.x.
@@ -835,7 +835,7 @@ Cada endpoint del marco experimental es una Lambda independiente. Esto permite m
 
 | Fase | Nombre | Tareas | Completadas | Pendientes |
 |------|--------|--------|-------------|------------|
-| 0 | Workspace y AWS | 13 | 1 | 12 |
+| 0 | Workspace y AWS | 13 | 8 | 5 |
 | 1 | RDS, ElastiCache, RDS Proxy | 15 | 0 | 15 |
 | 2 | Layer compartido | 13 | 0 | 13 |
 | 3 | Serverless Framework base | 11 | 0 | 11 |
@@ -849,7 +849,7 @@ Cada endpoint del marco experimental es una Lambda independiente. Esto permite m
 | 11 | k6 y cold start | 15 | 0 | 15 |
 | 12 | Mediciones y costos | 13 | 0 | 13 |
 | 13 | Equivalencia y comparativa final | 18 | 0 | 18 |
-| **TOTAL** | | **187** | **1** | **186** |
+| **TOTAL** | | **187** | **8** | **179** |
 
 ---
 
