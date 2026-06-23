@@ -54,13 +54,13 @@ Cada endpoint del marco experimental es una Lambda independiente. Esto permite m
 
 ## Estado General
 
-> **Progreso total: 4.3%**
+> **Progreso total: 7.0%**
 
 | Indicador        | Valor |
 |------------------|-------|
 | Total de tareas  | 187   |
-| Completadas      | 8     |
-| Pendientes       | 179   |
+| Completadas      | 13     |
+| Pendientes       | 174   |
 | Fases totales    | 14 (Fase 0 → Fase 13) |
 
 ---
@@ -69,7 +69,7 @@ Cada endpoint del marco experimental es una Lambda independiente. Esto permite m
 
 | Fase | Nombre | Tareas | Estado |
 |------|--------|--------|--------|
-| 0 | Configuración inicial del workspace y AWS | 13 | 🔄 En progreso |
+| 0 | Configuración inicial del workspace y AWS | 13 | ✅ Completada |
 | 1 | Aprovisionamiento de RDS, ElastiCache y RDS Proxy | 15 | ⬜ Pendiente |
 | 2 | Layer compartido y código común | 13 | ⬜ Pendiente |
 | 3 | Configuración base de Serverless Framework | 11 | ⬜ Pendiente |
@@ -110,11 +110,11 @@ Cada endpoint del marco experimental es una Lambda independiente. Esto permite m
 
 ### 0.2 Credenciales AWS y validación
 
-- [ ] 0.2.1 Crear un usuario IAM dedicado `shopbench-deploy` con permisos mínimos: AmazonAPIGatewayAdministrator, AWSLambda_FullAccess, IAMFullAccess (para crear roles de ejecución), CloudFormationFullAccess, AmazonRDSFullAccess, AmazonElastiCacheFullAccess, CloudWatchFullAccess
-- [ ] 0.2.2 Generar Access Key y Secret Access Key para `shopbench-deploy`; guardar en gestor de contraseñas (nunca commitear)
-- [ ] 0.2.3 Configurar perfil AWS CLI: `aws configure --profile shopbench` con region `us-east-1`
-- [ ] 0.2.4 Verificar acceso: `aws sts get-caller-identity --profile shopbench` debe devolver el ARN del usuario
-- [ ] 0.2.5 Verificar Free Tier disponible: ingresar a AWS Billing Dashboard y confirmar que la cuenta está dentro de los primeros 12 meses de Free Tier (si no lo está, documentar el costo estimado del experimento en USD)
+- [x] 0.2.1 Crear un usuario IAM dedicado `shopbench-deploy` con permisos mínimos: AmazonAPIGatewayAdministrator, AWSLambda_FullAccess, IAMFullAccess (para crear roles de ejecución), CloudFormationFullAccess, AmazonRDSFullAccess, AmazonElastiCacheFullAccess, CloudWatchFullAccess
+- [x] 0.2.2 Generar Access Key y Secret Access Key para `shopbench-deploy`; guardar en gestor de contraseñas (nunca commitear)
+- [x] 0.2.3 Configurar perfil AWS CLI: `aws configure --profile shopbench` con region `us-east-1`
+- [x] 0.2.4 Verificar acceso: `aws sts get-caller-identity --profile shopbench` debe devolver el ARN del usuario
+- [x] 0.2.5 Verificar Free Tier disponible: ingresar a AWS Billing Dashboard y confirmar que la cuenta está dentro de los primeros 12 meses de Free Tier (si no lo está, documentar el costo estimado del experimento en USD)
 
 **Criterio de aceptación:**
 - AWS CLI configurado y funcional con el perfil `shopbench`.
@@ -835,7 +835,7 @@ Cada endpoint del marco experimental es una Lambda independiente. Esto permite m
 
 | Fase | Nombre | Tareas | Completadas | Pendientes |
 |------|--------|--------|-------------|------------|
-| 0 | Workspace y AWS | 13 | 8 | 5 |
+| 0 | Workspace y AWS | 13 | 13 | 0 |
 | 1 | RDS, ElastiCache, RDS Proxy | 15 | 0 | 15 |
 | 2 | Layer compartido | 13 | 0 | 13 |
 | 3 | Serverless Framework base | 11 | 0 | 11 |
@@ -849,7 +849,7 @@ Cada endpoint del marco experimental es una Lambda independiente. Esto permite m
 | 11 | k6 y cold start | 15 | 0 | 15 |
 | 12 | Mediciones y costos | 13 | 0 | 13 |
 | 13 | Equivalencia y comparativa final | 18 | 0 | 18 |
-| **TOTAL** | | **187** | **8** | **179** |
+| **TOTAL** | | **187** | **13** | **174** |
 
 ---
 
