@@ -91,13 +91,13 @@ Cada endpoint del marco experimental es una Lambda independiente. Esto permite m
 
 ## Estado General
 
-> **Progreso total: 8.9%**
+> **Progreso total: 15.7%**
 
 | Indicador        | Valor |
 |------------------|-------|
 | Total de tareas  | 191   |
-| Completadas      | 17     |
-| Pendientes       | 174   |
+| Completadas      | 30     |
+| Pendientes       | 161   |
 | Fases totales    | 14 (Fase 0 → Fase 13) |
 | Modo de desarrollo | Local-first (ver *Estrategia de Desarrollo*) |
 
@@ -109,7 +109,7 @@ Cada endpoint del marco experimental es una Lambda independiente. Esto permite m
 |------|--------|--------|--------|
 | 0 | Configuración inicial del workspace, AWS y entorno local | 17 | ✅ Completada |
 | 1 | Aprovisionamiento de RDS, ElastiCache y RDS Proxy *(DIFERIDA → antes de Fase 8)* | 15 | ⬜ Pendiente |
-| 2 | Layer compartido y código común | 13 | ⬜ Pendiente |
+| 2 | Layer compartido y código común | 13 | ✅ Completada |
 | 3 | Configuración base de Serverless Framework | 11 | ⬜ Pendiente |
 | 4 | Lambdas de autenticación (3 funciones) | 14 | ⬜ Pendiente |
 | 5 | Lambdas de catálogo (5 funciones) | 17 | ⬜ Pendiente |
@@ -270,9 +270,9 @@ Cada endpoint del marco experimental es una Lambda independiente. Esto permite m
 
 ### 2.1 Estructura del layer
 
-- [ ] 2.1.1 Crear `src/layer/nodejs/`: estructura estándar de Lambda Layer (la carpeta `nodejs/` es obligatoria para que Node.js resuelva los módulos)
-- [ ] 2.1.2 Crear `src/layer/nodejs/package.json` con dependencias compartidas: `sequelize`, `pg`, `redis`, `bcrypt`, `jsonwebtoken`, `joi`, `pdfkit`, `winston`, `csv-parser`
-- [ ] 2.1.3 Ejecutar `cd src/layer/nodejs && npm install --production` para instalar dependencias
+- [x] 2.1.1 Crear `src/layer/nodejs/`: estructura estándar de Lambda Layer (la carpeta `nodejs/` es obligatoria para que Node.js resuelva los módulos)
+- [x] 2.1.2 Crear `src/layer/nodejs/package.json` con dependencias compartidas: `sequelize`, `pg`, `redis`, `bcrypt`, `jsonwebtoken`, `joi`, `pdfkit`, `winston`, `csv-parser`
+- [x] 2.1.3 Ejecutar `cd src/layer/nodejs && npm install --production` para instalar dependencias
 
 **Criterio de aceptación:**
 - `src/layer/nodejs/node_modules/` contiene todas las dependencias compartidas.
@@ -281,13 +281,13 @@ Cada endpoint del marco experimental es una Lambda independiente. Esto permite m
 
 ### 2.2 Código compartido en src/lib/
 
-- [ ] 2.2.1 Crear `src/lib/db.ts`: factory de Sequelize que reutiliza la conexión entre invocaciones (variable global fuera del handler para que persista en warm starts). El host se toma de `DB_HOST` (en local: `localhost` del contenedor Docker; en AWS: endpoint del RDS Proxy). Sin cambios de código entre entornos.
-- [ ] 2.2.2 Crear `src/lib/redis.ts`: factory de cliente Redis con reutilización de conexión entre invocaciones
-- [ ] 2.2.3 Crear `src/lib/jwt.ts`: funciones `signToken`, `verifyToken` con el `JWT_SECRET` desde variable de entorno
-- [ ] 2.2.4 Crear `src/lib/auth-guard.ts`: función `requireAuth(event)` que extrae el token del header, lo verifica y retorna el payload del usuario; lanza error si no es válido
-- [ ] 2.2.5 Crear `src/lib/response.ts`: helpers `ok(body)`, `created(body)`, `badRequest(message)`, `unauthorized()`, `notFound()`, `serverError()` que retornan estructuras estándar de API Gateway HTTP API
-- [ ] 2.2.6 Crear `src/lib/logger.ts`: logger Winston configurado para CloudWatch (JSON structured logs)
-- [ ] 2.2.7 Crear `src/lib/error-handler.ts`: wrapper de handler `withErrorHandler(handler)` que captura excepciones y devuelve respuesta JSON estructurada
+- [x] 2.2.1 Crear `src/lib/db.ts`: factory de Sequelize que reutiliza la conexión entre invocaciones (variable global fuera del handler para que persista en warm starts). El host se toma de `DB_HOST` (en local: `localhost` del contenedor Docker; en AWS: endpoint del RDS Proxy). Sin cambios de código entre entornos.
+- [x] 2.2.2 Crear `src/lib/redis.ts`: factory de cliente Redis con reutilización de conexión entre invocaciones
+- [x] 2.2.3 Crear `src/lib/jwt.ts`: funciones `signToken`, `verifyToken` con el `JWT_SECRET` desde variable de entorno
+- [x] 2.2.4 Crear `src/lib/auth-guard.ts`: función `requireAuth(event)` que extrae el token del header, lo verifica y retorna el payload del usuario; lanza error si no es válido
+- [x] 2.2.5 Crear `src/lib/response.ts`: helpers `ok(body)`, `created(body)`, `badRequest(message)`, `unauthorized()`, `notFound()`, `serverError()` que retornan estructuras estándar de API Gateway HTTP API
+- [x] 2.2.6 Crear `src/lib/logger.ts`: logger Winston configurado para CloudWatch (JSON structured logs)
+- [x] 2.2.7 Crear `src/lib/error-handler.ts`: wrapper de handler `withErrorHandler(handler)` que captura excepciones y devuelve respuesta JSON estructurada
 
 **Criterio de aceptación:**
 - Cada módulo de `src/lib/` se importa correctamente desde un handler de Lambda.
@@ -297,9 +297,9 @@ Cada endpoint del marco experimental es una Lambda independiente. Esto permite m
 
 ### 2.3 Modelos Sequelize
 
-- [ ] 2.3.1 Crear `src/lib/models/User.ts`, `Product.ts`, `Order.ts`, `OrderItem.ts` — idénticos al monolito
-- [ ] 2.3.2 Crear `src/lib/models/index.ts` con las asociaciones
-- [ ] 2.3.3 Verificar que los modelos compilan con `tsc --noEmit`
+- [x] 2.3.1 Crear `src/lib/models/User.ts`, `Product.ts`, `Order.ts`, `OrderItem.ts` — idénticos al monolito
+- [x] 2.3.2 Crear `src/lib/models/index.ts` con las asociaciones
+- [x] 2.3.3 Verificar que los modelos compilan con `tsc --noEmit`
 
 **Criterio de aceptación:**
 - Los modelos son funcionalmente equivalentes al monolito.
@@ -905,7 +905,7 @@ Cada endpoint del marco experimental es una Lambda independiente. Esto permite m
 |------|--------|--------|-------------|------------|
 | 0 | Workspace, AWS y entorno local | 17 | 17 | 0 |
 | 1 | RDS, ElastiCache, RDS Proxy *(diferida → antes de Fase 8)* | 15 | 0 | 15 |
-| 2 | Layer compartido | 13 | 0 | 13 |
+| 2 | Layer compartido | 13 | 13 | 0 |
 | 3 | Serverless Framework base | 11 | 0 | 11 |
 | 4 | Lambdas auth | 14 | 0 | 14 |
 | 5 | Lambdas catálogo | 17 | 0 | 17 |
@@ -917,7 +917,7 @@ Cada endpoint del marco experimental es una Lambda independiente. Esto permite m
 | 11 | k6 y cold start | 15 | 0 | 15 |
 | 12 | Mediciones y costos | 13 | 0 | 13 |
 | 13 | Equivalencia y comparativa final | 18 | 0 | 18 |
-| **TOTAL** | | **191** | **17** | **174** |
+| **TOTAL** | | **191** | **30** | **161** |
 
 ---
 
