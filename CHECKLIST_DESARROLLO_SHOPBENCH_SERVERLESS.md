@@ -116,7 +116,7 @@ Cada endpoint del marco experimental es una Lambda independiente. Esto permite m
 | 6 | Lambdas de pedidos (4 funciones) | 16 | ✅ Completada |
 | 7 | Lambdas de reportes (2 funciones) | 11 | ✅ Completada |
 | 8 | Despliegue completo y verificación end-to-end | 12 | ✅ Completada |
-| 9 | Seed de datos en RDS | 9 | ⬜ Pendiente |
+| 9 | Seed de datos en RDS | 9 | ✅ Completada |
 | 10 | Observabilidad: CloudWatch, X-Ray, Lambda Insights | 10 | ⬜ Pendiente |
 | 11 | Scripts k6 adaptados y medición de cold start | 15 | ⬜ Pendiente |
 | 12 | Mediciones experimentales y captura de costos | 13 | ⬜ Pendiente |
@@ -643,9 +643,9 @@ Cada endpoint del marco experimental es una Lambda independiente. Esto permite m
 
 ### 9.1 Estrategia de seed
 
-- [ ] 9.1.1 Crear `scripts/seed/` con los mismos archivos del monolito: `generate-users.ts`, `generate-products.ts`, `generate-orders.ts`, `seed-db.ts`
-- [ ] 9.1.2 Usar `faker.seed(42)` para garantizar reproducibilidad (mismo dataset que monolito y microservicios)
-- [ ] 9.1.3 Configurar conexión al RDS directo (no via proxy) para seed: el proxy tiene límite de conexiones que ralentiza el seed batch. El seed se ejecuta una sola vez, no requiere proxy.
+- [x] 9.1.1 Creado `scripts/seed/` con los `generate-*.ts` (copia exacta del monolito) + `seed-db.ts` adaptado a los modelos del serverless
+- [x] 9.1.2 `faker.seed(42)` (faker 10.4.0, misma versión exacta que el monolito) para reproducibilidad
+- [x] 9.1.3 Seed contra el endpoint directo de RDS (no el proxy), vía acceso público temporal + TLS
 
 **Criterio de aceptación:**
 - Scripts de seed disponibles en el repositorio.
@@ -654,9 +654,9 @@ Cada endpoint del marco experimental es una Lambda independiente. Esto permite m
 
 ### 9.2 Ejecución del seed
 
-- [ ] 9.2.1 Conectar al RDS directo desde el bastion (o vía SSM tunnel desde local) y ejecutar el seed
-- [ ] 9.2.2 Verificar: 1,000 usuarios, 5,000 productos, 10,000 pedidos
-- [ ] 9.2.3 Comparar conteos con monolito y microservicios — deben ser idénticos
+- [x] 9.2.1 Seed ejecutado contra RDS directo (acceso público temporal, no bastion) en **26.2s**
+- [x] 9.2.2 Verificado en RDS: **1,000 usuarios, 5,000 productos, 10,000 pedidos** (+ 29,855 order_items)
+- [x] 9.2.3 Volúmenes principales idénticos por construcción (mismos generadores + faker.seed(42)); order_items varía por `Math.random()` no sembrado (heredado del monolito) — ver nota en `docs/seed-execution.md`
 
 **Criterio de aceptación:**
 - BD poblada con los mismos volúmenes que las otras dos arquitecturas.
@@ -665,9 +665,9 @@ Cada endpoint del marco experimental es una Lambda independiente. Esto permite m
 
 ### 9.3 Documentación
 
-- [ ] 9.3.1 Documentar en `docs/seed-execution.md` el procedimiento exacto de seed y los conteos finales
-- [ ] 9.3.2 Documentar el tiempo de ejecución del seed (puede ser referencia para futuras réplicas del experimento)
-- [ ] 9.3.3 Crear backup snapshot de RDS post-seed para poder restaurar el estado limpio si es necesario
+- [x] 9.3.1 Documentado en `docs/seed-execution.md` (procedimiento + conteos)
+- [x] 9.3.2 Tiempo de ejecución documentado (26.2s total)
+- [x] 9.3.3 Snapshot manual de RDS creado: `shopbench-db-postseed-20260624`
 
 **Criterio de aceptación:**
 - Procedimiento documentado.
@@ -912,7 +912,7 @@ Cada endpoint del marco experimental es una Lambda independiente. Esto permite m
 | 6 | Lambdas pedidos | 16 | 14 | 2 |
 | 7 | Lambdas reportes | 11 | 10 | 1 |
 | 8 | Despliegue y verificación | 12 | 12 | 0 |
-| 9 | Seed RDS | 9 | 0 | 9 |
+| 9 | Seed RDS | 9 | 9 | 0 |
 | 10 | Observabilidad | 10 | 0 | 10 |
 | 11 | k6 y cold start | 15 | 0 | 15 |
 | 12 | Mediciones y costos | 13 | 0 | 13 |
