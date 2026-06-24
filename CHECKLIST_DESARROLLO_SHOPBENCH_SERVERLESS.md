@@ -117,7 +117,7 @@ Cada endpoint del marco experimental es una Lambda independiente. Esto permite m
 | 7 | Lambdas de reportes (2 funciones) | 11 | ✅ Completada |
 | 8 | Despliegue completo y verificación end-to-end | 12 | ✅ Completada |
 | 9 | Seed de datos en RDS | 9 | ✅ Completada |
-| 10 | Observabilidad: CloudWatch, X-Ray, Lambda Insights | 10 | ⬜ Pendiente |
+| 10 | Observabilidad: CloudWatch, X-Ray, Lambda Insights | 10 | 🔶 En progreso (6/10) |
 | 11 | Scripts k6 adaptados y medición de cold start | 15 | ⬜ Pendiente |
 | 12 | Mediciones experimentales y captura de costos | 13 | ⬜ Pendiente |
 | 13 | Validación de equivalencia y comparativa final | 18 | ⬜ Pendiente |
@@ -681,13 +681,22 @@ Cada endpoint del marco experimental es una Lambda independiente. Esto permite m
 
 **Dependencias previas:** Fase 8 completada.
 
+> **🔶 ESTADO PARCIAL (2026-06-24, 6/10 tareas).** Hecho sin costo extra: dashboard
+> `shopbench-serverless-overview`, 3 queries guardadas de Logs Insights, y verificado que
+> métricas CloudWatch, logs, cold start (Init Duration en REPORT) y X-Ray funcionan pese a
+> estar en VPC sin NAT. **Pendiente al retomar:** (1) Lambda Insights (10.2) — decisión de
+> costo por salida de red; (2) desglose RDS/Redis en X-Ray (10.3.2) — instrumentar
+> `aws-xray-sdk`; (3) capturas de pantalla (10.3.3) — manual en consola; (4) verificar logs
+> JSON winston (10.4.1). La infraestructura de pago se apagó con `scripts/aws-stop-all.sh`;
+> recrear con `aws-start-all.sh` antes de continuar.
+
 ---
 
 ### 10.1 CloudWatch Metrics por Lambda
 
-- [ ] 10.1.1 Habilitar métricas detalladas en serverless.yml: `provider.tracing.lambda: true`, `provider.tracing.apiGateway: true`
-- [ ] 10.1.2 Verificar que cada Lambda emite automáticamente: Invocations, Duration, Errors, Throttles, ConcurrentExecutions
-- [ ] 10.1.3 Crear dashboard CloudWatch `shopbench-serverless-overview` con paneles: invocaciones por endpoint, duración p95 por endpoint, errores por endpoint, cold starts (filtrado por `@type = "REPORT" and @duration > 1000`)
+- [x] 10.1.1 `provider.tracing.lambda: true` y `apiGateway: true` ya configurados en `serverless.ts` (Fase 8)
+- [x] 10.1.2 Métricas automáticas verificadas (Invocations, Duration, Errors, ConcurrentExecutions emitidas por el servicio Lambda — funcionan sin salida de red)
+- [x] 10.1.3 Dashboard `shopbench-serverless-overview` creado: invocaciones, p95, errores, concurrencia (vía expresiones SEARCH) + panel de cold starts (Init Duration) desde logs
 
 **Criterio de aceptación:**
 - Dashboard creado y muestra datos tras invocar Lambdas.
@@ -696,9 +705,9 @@ Cada endpoint del marco experimental es una Lambda independiente. Esto permite m
 
 ### 10.2 Lambda Insights
 
-- [ ] 10.2.1 Habilitar Lambda Insights agregando layer de CloudWatch Lambda Insights a cada Lambda. Documentar el ARN del layer (varía por región: para us-east-1, formato `arn:aws:lambda:us-east-1:580247275435:layer:LambdaInsightsExtension:53`)
-- [ ] 10.2.2 Re-desplegar las 14 Lambdas con el nuevo layer
-- [ ] 10.2.3 Verificar que CloudWatch Logs Insights muestra métricas de CPU y memoria por invocación
+- [ ] 10.2.1 ⏸️ **DECISIÓN PENDIENTE:** Lambda Insights requiere que la extensión publique a CloudWatch vía red. Las Lambdas están en VPC sin NAT, así que necesitaría NAT Gateway (~$32/mes) o VPC interface endpoints (monitoring/logs, con costo). La memoria (Max Memory Used) y la duración ya están en los REPORT logs sin costo. Decidir: activar (con costo de salida de red) vs. justificar omisión.
+- [ ] 10.2.2 Re-desplegar con el layer de Insights (depende de 10.2.1)
+- [ ] 10.2.3 Verificar métricas de CPU/memoria por invocación (depende de 10.2.1)
 
 **Criterio de aceptación:**
 - Lambda Insights activo en las 14 Lambdas.
@@ -707,9 +716,9 @@ Cada endpoint del marco experimental es una Lambda independiente. Esto permite m
 
 ### 10.3 X-Ray para tracing
 
-- [ ] 10.3.1 Verificar que X-Ray está habilitado vía `provider.tracing.lambda: true`
-- [ ] 10.3.2 Ejecutar un flujo completo (login → create order → invoice) y verificar en X-Ray el trace end-to-end, incluyendo el tiempo gastado en RDS y Redis
-- [ ] 10.3.3 Documentar capturas de pantalla representativas para anexar al documento de tesis
+- [x] 10.3.1 X-Ray habilitado y verificado: hay traces reales (Lambda reenvía segmentos por su runtime, **funciona sin NAT pese a la VPC**)
+- [~] 10.3.2 Flujo login→create order→invoice ejecutado y trazado. ⚠️ El trace muestra latencia total + Init (cold start) + Overhead, pero **NO desglosa RDS/Redis**: eso requiere instrumentar el código con `aws-xray-sdk` (capturar pg y redis). **PENDIENTE decidir** si se instrumenta o se documenta a nivel función.
+- [ ] 10.3.3 Capturas de pantalla del Service Map / traces — **el usuario debe tomarlas en la consola X-Ray** (no automatizable desde CLI)
 
 **Criterio de aceptación:**
 - Traces visibles en X-Ray Service Map.
@@ -718,8 +727,8 @@ Cada endpoint del marco experimental es una Lambda independiente. Esto permite m
 
 ### 10.4 Logs estructurados
 
-- [ ] 10.4.1 Verificar que todos los logs son JSON estructurados (usando winston desde el layer)
-- [ ] 10.4.2 Configurar CloudWatch Logs Insights queries de uso común y guardarlas: "Cold starts por Lambda", "P95 latency por endpoint", "Error rate por endpoint"
+- [ ] 10.4.1 Verificar que todos los logs son JSON estructurados (winston) — **pendiente** (sesión interrumpida antes de verificar)
+- [x] 10.4.2 Creadas 3 queries guardadas: `shopbench/Cold starts por Lambda`, `shopbench/P95 latency por endpoint`, `shopbench/Error rate por endpoint`
 
 **Criterio de aceptación:**
 - Queries guardadas y reutilizables.
@@ -913,7 +922,7 @@ Cada endpoint del marco experimental es una Lambda independiente. Esto permite m
 | 7 | Lambdas reportes | 11 | 10 | 1 |
 | 8 | Despliegue y verificación | 12 | 12 | 0 |
 | 9 | Seed RDS | 9 | 9 | 0 |
-| 10 | Observabilidad | 10 | 0 | 10 |
+| 10 | Observabilidad | 10 | 6 | 4 |
 | 11 | k6 y cold start | 15 | 0 | 15 |
 | 12 | Mediciones y costos | 13 | 0 | 13 |
 | 13 | Equivalencia y comparativa final | 18 | 0 | 18 |
