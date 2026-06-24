@@ -108,7 +108,7 @@ Cada endpoint del marco experimental es una Lambda independiente. Esto permite m
 | Fase | Nombre | Tareas | Estado |
 |------|--------|--------|--------|
 | 0 | Configuración inicial del workspace, AWS y entorno local | 17 | ✅ Completada |
-| 1 | Aprovisionamiento de RDS, ElastiCache y RDS Proxy *(DIFERIDA → antes de Fase 8)* | 15 | ⬜ Pendiente |
+| 1 | Aprovisionamiento de RDS, ElastiCache y RDS Proxy | 15 | ✅ Completada |
 | 2 | Layer compartido y código común | 13 | ✅ Completada |
 | 3 | Configuración base de Serverless Framework | 11 | ✅ Completada |
 | 4 | Lambdas de autenticación (3 funciones) | 14 | ✅ Completada |
@@ -200,10 +200,10 @@ Cada endpoint del marco experimental es una Lambda independiente. Esto permite m
 
 ### 1.1 VPC y Security Groups
 
-- [ ] 1.1.1 Identificar la VPC por defecto de la región us-east-1 y anotar su ID en `infra/aws-resources.md`
-- [ ] 1.1.2 Crear Security Group `shopbench-rds-sg`: inbound 5432 desde el SG de Lambda; outbound permitido
-- [ ] 1.1.3 Crear Security Group `shopbench-redis-sg`: inbound 6379 desde el SG de Lambda
-- [ ] 1.1.4 Crear Security Group `shopbench-lambda-sg`: outbound a 5432 (RDS Proxy) y 6379 (Redis); sin inbound (Lambda no recibe conexiones directas)
+- [x] 1.1.1 Identificar la VPC por defecto de la región us-east-1 y anotar su ID en `infra/aws-resources.md`
+- [x] 1.1.2 Crear Security Group `shopbench-rds-sg`: inbound 5432 desde el SG de Lambda; outbound permitido
+- [x] 1.1.3 Crear Security Group `shopbench-redis-sg`: inbound 6379 desde el SG de Lambda
+- [x] 1.1.4 Crear Security Group `shopbench-lambda-sg`: outbound a 5432 (RDS Proxy) y 6379 (Redis); sin inbound (Lambda no recibe conexiones directas)
 
 **Criterio de aceptación:**
 - Los 3 Security Groups creados con las reglas correctas.
@@ -213,10 +213,10 @@ Cada endpoint del marco experimental es una Lambda independiente. Esto permite m
 
 ### 1.2 RDS PostgreSQL
 
-- [ ] 1.2.1 Crear instancia RDS: engine PostgreSQL 16, clase `db.t3.micro` (Free Tier elegible), 20 GB gp3, multi-AZ deshabilitado, public access NO, usuario master `shopbench_admin`, BD inicial `shopbench`, security group `shopbench-rds-sg`
-- [ ] 1.2.2 Esperar a que la instancia esté en estado `available` (toma ~10 minutos); anotar el endpoint en `infra/aws-resources.md`
-- [ ] 1.2.3 Crear un bastion host temporal (instancia EC2 t2.micro) en la misma VPC o usar AWS Systems Manager Session Manager para conectar a RDS y ejecutar el `init.sql` del monolito (las 4 tablas: users, products, orders, order_items)
-- [ ] 1.2.4 Verificar las tablas con `psql` desde el bastion: `\dt` debe listar las 4 tablas
+- [x] 1.2.1 Crear instancia RDS: engine PostgreSQL 16, clase `db.t3.micro` (Free Tier elegible), 20 GB gp3, multi-AZ deshabilitado, public access NO, usuario master `shopbench_admin`, BD inicial `shopbench`, security group `shopbench-rds-sg`
+- [x] 1.2.2 Esperar a que la instancia esté en estado `available` (toma ~10 minutos); anotar el endpoint en `infra/aws-resources.md`
+- [x] 1.2.3 ~~Bastion EC2~~ → en su lugar se cargó `scripts/init.sql` vía acceso público temporal de RDS (solo IP del autor en el SG, 5432) usando `psql` del contenedor Docker; revertido tras la carga
+- [x] 1.2.4 Verificar las tablas con `psql`: `\dt` lista las 4 tablas (users, products, orders, order_items) con sus índices
 
 **Criterio de aceptación:**
 - RDS accesible desde el bastion en el endpoint documentado.
@@ -226,11 +226,11 @@ Cada endpoint del marco experimental es una Lambda independiente. Esto permite m
 
 ### 1.3 RDS Proxy (CRÍTICO para Lambda)
 
-- [ ] 1.3.1 Crear secret en AWS Secrets Manager `shopbench/rds/credentials` con `{username, password}` del usuario master de RDS
-- [ ] 1.3.2 Crear IAM Role `shopbench-rds-proxy-role` con política para leer el secret
-- [ ] 1.3.3 Crear RDS Proxy `shopbench-proxy`: target la instancia RDS, autenticación vía Secrets Manager, IAM authentication habilitado, max connections 100, security group `shopbench-rds-sg`
-- [ ] 1.3.4 Esperar a que el proxy esté `available`; anotar endpoint del proxy (NO confundir con endpoint directo de RDS)
-- [ ] 1.3.5 **Justificación experimental:** documentar en `docs/rds-proxy-rationale.md` por qué se usa RDS Proxy: las Lambdas crean conexiones nuevas en cada invocación, lo que satura RDS sin proxy. RDS Proxy es prácticamente obligatorio para serverless con SQL.
+- [x] 1.3.1 Crear secret en AWS Secrets Manager `shopbench/rds/credentials` con `{username, password}` del usuario master de RDS
+- [x] 1.3.2 Crear IAM Role `shopbench-rds-proxy-role` con política para leer el secret
+- [x] 1.3.3 Crear RDS Proxy `shopbench-proxy`: target la instancia RDS, autenticación vía Secrets Manager, IAM auth REQUERIDO, TLS requerido, security group `shopbench-rds-sg` *(requirió upgrade de cuenta Free plan → Paid plan; el Free plan bloquea RDS Proxy)*
+- [x] 1.3.4 Esperar a que el proxy esté `available` y target `AVAILABLE`; endpoint anotado en `infra/aws-resources.md` (NO confundir con endpoint directo de RDS)
+- [x] 1.3.5 **Justificación experimental:** documentado en `docs/rds-proxy-rationale.md`
 
 **Criterio de aceptación:**
 - RDS Proxy creado y `available`.
@@ -240,8 +240,8 @@ Cada endpoint del marco experimental es una Lambda independiente. Esto permite m
 
 ### 1.4 ElastiCache Redis
 
-- [ ] 1.4.1 Crear cluster ElastiCache: engine Redis 7.2, node type `cache.t3.micro` (Free Tier por 12 meses), 1 nodo, security group `shopbench-redis-sg`, subnet group por defecto
-- [ ] 1.4.2 Esperar a que el cluster esté `available`; anotar endpoint en `infra/aws-resources.md`
+- [x] 1.4.1 Crear cluster ElastiCache: engine Redis 7.1 (7.2 no disponible como token), node type `cache.t3.micro`, 1 nodo, security group `shopbench-redis-sg`, subnet group `shopbench-redis-subnets`
+- [x] 1.4.2 Esperar a que el cluster esté `available`; endpoint anotado en `infra/aws-resources.md`
 
 **Criterio de aceptación:**
 - Cluster Redis accesible desde Lambda en el endpoint documentado.
@@ -250,9 +250,9 @@ Cada endpoint del marco experimental es una Lambda independiente. Esto permite m
 
 ### 1.5 Gestión de costos
 
-- [ ] 1.5.1 Configurar alarma de CloudWatch Billing: alerta cuando costos del mes superen USD 10
-- [ ] 1.5.2 Documentar en `docs/cost-management.md` el procedimiento para apagar/encender recursos entre sesiones: detener RDS (stop, no terminate), detener ElastiCache (no se puede pausar — eliminar y recrear con snapshot si se quiere ahorrar)
-- [ ] 1.5.3 Crear script `scripts/aws-stop-all.sh` que detiene RDS y elimina ElastiCache. Crear `scripts/aws-start-all.sh` que enciende RDS
+- [x] 1.5.1 Alarma de CloudWatch Billing `shopbench-billing-over-10usd` (umbral USD 10) → SNS `shopbench-billing-alerts` → email (suscripción confirmada)
+- [x] 1.5.2 Documentado en `docs/cost-management.md` (apagar/encender; RDS stop, ElastiCache y RDS Proxy delete/recreate)
+- [x] 1.5.3 Creados `scripts/aws-stop-all.sh` (detiene RDS, elimina ElastiCache y RDS Proxy) y `scripts/aws-start-all.sh` (arranca RDS, recrea ElastiCache y RDS Proxy)
 
 **Criterio de aceptación:**
 - Alarma de billing creada.
@@ -904,7 +904,7 @@ Cada endpoint del marco experimental es una Lambda independiente. Esto permite m
 | Fase | Nombre | Tareas | Completadas | Pendientes |
 |------|--------|--------|-------------|------------|
 | 0 | Workspace, AWS y entorno local | 17 | 17 | 0 |
-| 1 | RDS, ElastiCache, RDS Proxy *(diferida → antes de Fase 8)* | 15 | 0 | 15 |
+| 1 | RDS, ElastiCache, RDS Proxy | 15 | 15 | 0 |
 | 2 | Layer compartido | 13 | 13 | 0 |
 | 3 | Serverless Framework base | 11 | 8 | 3 |
 | 4 | Lambdas auth | 14 | 11 | 3 |
