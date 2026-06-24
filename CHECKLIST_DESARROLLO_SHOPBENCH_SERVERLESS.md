@@ -29,6 +29,43 @@
 
 ---
 
+## Estrategia de Desarrollo: Local-First
+
+**Metodología:** Igual que el monolito y los microservicios, el desarrollo se hace **primero en local** y luego se despliega a AWS para las mediciones. Las otras dos arquitecturas se desarrollaron en local → se desplegaron con AWS CLI → se midieron con CloudWatch. La arquitectura serverless replica exactamente este flujo para preservar la **validez experimental** (las tres arquitecturas se construyen y miden en condiciones equivalentes).
+
+**Entorno local sustituye a la infraestructura AWS durante el desarrollo:**
+
+| Servicio AWS | Sustituto local (desarrollo) |
+|--------------|------------------------------|
+| RDS PostgreSQL 16 | PostgreSQL 16 en Docker (`localhost:5432`) |
+| ElastiCache Redis | Redis 7 en Docker (`localhost:6379`) |
+| RDS Proxy | No aplica en local (su rol solo importa con Lambdas reales concurrentes) |
+| API Gateway HTTP API | `serverless offline` (`localhost:3000`) |
+| Secrets Manager | archivo `.env.local` |
+
+El código de las 14 Lambdas es **idéntico** en local y en AWS: solo cambia la configuración (`DB_HOST`, `REDIS_HOST`) vía variables de entorno. No hay cambios de código entre entornos.
+
+**Qué NO se puede medir en local (solo en AWS real):** cold start, latencia de VPC/API Gateway, reutilización de conexiones vía RDS Proxy, costo en USD. Por eso las pruebas k6 y la captura de métricas (Fases 11–13) corren **obligatoriamente contra el despliegue real en AWS**.
+
+**Orden de ejecución (revisado):**
+
+```
+Fase 0 (workspace + entorno local Docker)
+  → Fase 2 (layer y código común)      ┐
+  → Fase 3 (serverless.yml base)       │  desarrollo y validación
+  → Fase 4 (Lambdas auth)              │  en LOCAL con serverless offline
+  → Fase 5 (Lambdas catálogo)          │  + Docker (postgres + redis)
+  → Fase 6 (Lambdas pedidos)           │
+  → Fase 7 (Lambdas reportes)          ┘
+  → Fase 1 (aprovisionamiento AWS: RDS, ElastiCache, RDS Proxy)  ← DIFERIDA hasta aquí
+  → Fase 8 (despliegue completo a AWS)
+  → Fases 9–13 (seed, observabilidad, k6, mediciones, comparativa) en AWS real
+```
+
+> ⚠️ **Fase 1 está DIFERIDA.** No se provisiona infraestructura AWS de pago (RDS, ElastiCache, RDS Proxy) hasta completar el desarrollo local (Fases 2–7). Esto ahorra costo por hora de infraestructura ociosa y acelera la iteración. La Fase 1 se ejecuta justo antes de la Fase 8.
+
+---
+
 ## Granularidad: 14 Lambdas
 
 Cada endpoint del marco experimental es una Lambda independiente. Esto permite medir cold start de forma precisa por endpoint.
@@ -54,14 +91,15 @@ Cada endpoint del marco experimental es una Lambda independiente. Esto permite m
 
 ## Estado General
 
-> **Progreso total: 7.0%**
+> **Progreso total: 6.8%**
 
 | Indicador        | Valor |
 |------------------|-------|
-| Total de tareas  | 187   |
+| Total de tareas  | 191   |
 | Completadas      | 13     |
-| Pendientes       | 174   |
+| Pendientes       | 178   |
 | Fases totales    | 14 (Fase 0 → Fase 13) |
+| Modo de desarrollo | Local-first (ver *Estrategia de Desarrollo*) |
 
 ---
 
@@ -69,8 +107,8 @@ Cada endpoint del marco experimental es una Lambda independiente. Esto permite m
 
 | Fase | Nombre | Tareas | Estado |
 |------|--------|--------|--------|
-| 0 | Configuración inicial del workspace y AWS | 13 | ✅ Completada |
-| 1 | Aprovisionamiento de RDS, ElastiCache y RDS Proxy | 15 | ⬜ Pendiente |
+| 0 | Configuración inicial del workspace, AWS y entorno local | 17 | 🔄 En progreso |
+| 1 | Aprovisionamiento de RDS, ElastiCache y RDS Proxy *(DIFERIDA → antes de Fase 8)* | 15 | ⬜ Pendiente |
 | 2 | Layer compartido y código común | 13 | ⬜ Pendiente |
 | 3 | Configuración base de Serverless Framework | 11 | ⬜ Pendiente |
 | 4 | Lambdas de autenticación (3 funciones) | 14 | ⬜ Pendiente |
@@ -134,11 +172,29 @@ Cada endpoint del marco experimental es una Lambda independiente. Esto permite m
 
 ---
 
+### 0.4 Entorno de desarrollo local (Docker)
+
+> Este entorno sustituye a RDS + ElastiCache durante el desarrollo (Fases 2–7). Ver *Estrategia de Desarrollo: Local-First*. **Es la siguiente tarea a ejecutar.**
+
+- [ ] 0.4.1 Crear `docker-compose.yml` en la raíz con 2 servicios: `postgres` (imagen `postgres:16`, puerto 5432, DB `shopbench`, usuario `shopbench_admin`, password local) y `redis` (imagen `redis:7`, puerto 6379); volúmenes nombrados para persistencia entre sesiones
+- [ ] 0.4.2 Crear `.env.local` con `DB_HOST=localhost`, `DB_PORT=5432`, `DB_NAME=shopbench`, `DB_USER=shopbench_admin`, `DB_PASSWORD=...`, `REDIS_HOST=localhost`, `REDIS_PORT=6379`, `JWT_SECRET`, `BCRYPT_ROUNDS=10`, `REDIS_TTL_PRODUCTS=300`, `REDIS_TTL_REPORTS=600` (añadir `.env.local` al `.gitignore`)
+- [ ] 0.4.3 Crear `scripts/init.sql` con las 4 tablas idénticas al monolito (users, products, orders, order_items) con los mismos índices; montarlo en `docker-entrypoint-initdb.d` del servicio postgres para que se cree el esquema al levantar el contenedor
+- [ ] 0.4.4 Levantar el entorno con `docker compose up -d` y verificar: `psql` lista las 4 tablas y `redis-cli ping` devuelve `PONG`
+
+**Criterio de aceptación:**
+- `docker compose up -d` levanta PostgreSQL 16 y Redis 7 accesibles en localhost.
+- Las 4 tablas existen en la BD local con el mismo esquema que el monolito.
+- El esquema local es equivalente al `init.sql` del monolito (garantiza equivalencia de datos).
+
+---
+
 ## Fase 1 — Aprovisionamiento de RDS, ElastiCache y RDS Proxy
 
-**Objetivo:** Crear la infraestructura persistente AWS (RDS PostgreSQL, ElastiCache Redis, RDS Proxy) que las Lambdas usarán. Esta infraestructura tiene costo por hora encendida — gestionar con cuidado.
+> ⚠️ **FASE DIFERIDA (local-first).** No ejecutar ahora. Esta fase se completa **justo antes de la Fase 8 (despliegue completo)**, una vez que las Fases 2–7 estén desarrolladas y validadas en local. Provisionar RDS/ElastiCache/RDS Proxy antes de tener el código listo solo genera costo por hora de infraestructura ociosa. Ver *Estrategia de Desarrollo: Local-First*.
 
-**Dependencias previas:** Fase 0 completada. AWS CLI funcional. Conocimiento de la VPC por defecto de la cuenta.
+**Objetivo:** Crear la infraestructura persistente AWS (RDS PostgreSQL, ElastiCache Redis, RDS Proxy) que las Lambdas usarán en producción. Esta infraestructura tiene costo por hora encendida — gestionar con cuidado.
+
+**Dependencias previas:** Fases 0 y 2–7 completadas (código desarrollado y validado en local). AWS CLI funcional. Conocimiento de la VPC por defecto de la cuenta.
 
 ---
 
@@ -208,7 +264,7 @@ Cada endpoint del marco experimental es una Lambda independiente. Esto permite m
 
 **Objetivo:** Crear un Lambda Layer con código compartido (conexión a BD, conexión a Redis, validación JWT, error handlers, utilidades) que las 14 Lambdas reutilizarán. Sin este layer, cada Lambda duplicaría 200+ KB de dependencias.
 
-**Dependencias previas:** Fase 1 completada. Endpoints de RDS Proxy y ElastiCache disponibles.
+**Dependencias previas:** Fase 0 completada (incluido el entorno local Docker, sección 0.4). **NO requiere AWS** — se desarrolla y valida contra PostgreSQL y Redis locales. La Fase 1 (AWS) está diferida.
 
 ---
 
@@ -225,7 +281,7 @@ Cada endpoint del marco experimental es una Lambda independiente. Esto permite m
 
 ### 2.2 Código compartido en src/lib/
 
-- [ ] 2.2.1 Crear `src/lib/db.ts`: factory de Sequelize que reutiliza la conexión entre invocaciones (variable global fuera del handler para que persista en warm starts), apunta al endpoint del RDS Proxy
+- [ ] 2.2.1 Crear `src/lib/db.ts`: factory de Sequelize que reutiliza la conexión entre invocaciones (variable global fuera del handler para que persista en warm starts). El host se toma de `DB_HOST` (en local: `localhost` del contenedor Docker; en AWS: endpoint del RDS Proxy). Sin cambios de código entre entornos.
 - [ ] 2.2.2 Crear `src/lib/redis.ts`: factory de cliente Redis con reutilización de conexión entre invocaciones
 - [ ] 2.2.3 Crear `src/lib/jwt.ts`: funciones `signToken`, `verifyToken` con el `JWT_SECRET` desde variable de entorno
 - [ ] 2.2.4 Crear `src/lib/auth-guard.ts`: función `requireAuth(event)` que extrae el token del header, lo verifica y retorna el payload del usuario; lanza error si no es válido
@@ -255,6 +311,8 @@ Cada endpoint del marco experimental es una Lambda independiente. Esto permite m
 **Objetivo:** Configurar `serverless.yml` con todos los parámetros comunes (provider, runtime, VPC, layers, IAM, variables de entorno) que las 14 Lambdas heredarán.
 
 **Dependencias previas:** Fase 2 completada.
+
+> **Modo local-first:** la configuración de `serverless.yml` se escribe completa (incluyendo VPC, IAM, etc.), pero la validación se hace con `serverless offline` y `serverless print`. La VPC e IAM solo se ejercitan al desplegar a AWS en la Fase 8. La sección 3.3 (publicar el layer en AWS) está **diferida** a la Fase 8; en local las dependencias del layer se resuelven desde `src/layer/nodejs/node_modules`.
 
 ---
 
@@ -296,9 +354,11 @@ Cada endpoint del marco experimental es una Lambda independiente. Esto permite m
 
 ## Fase 4 — Lambdas de Autenticación
 
-**Objetivo:** Implementar las 3 Lambdas de autenticación, desplegarlas y verificarlas en AWS. Es el primer dominio porque las Lambdas de catálogo, pedidos y reportes dependen de JWTs emitidos aquí.
+**Objetivo:** Implementar las 3 Lambdas de autenticación y verificarlas en local. Es el primer dominio porque las Lambdas de catálogo, pedidos y reportes dependen de JWTs emitidos aquí.
 
-**Dependencias previas:** Fase 3 completada. Layer desplegado.
+**Dependencias previas:** Fase 3 completada. Entorno local Docker activo (0.4).
+
+> **Modo local-first:** los pasos "Desplegar (`serverless deploy function`)" y las pruebas `curl` de esta fase se ejecutan en local con `serverless offline` apuntando a `http://localhost:3000` y a la BD/Redis de Docker. El mismo código se redesplega y re-verifica contra AWS real en la Fase 8. Sustituir las URLs `https://<api-id>.execute-api...` de los criterios de aceptación por `http://localhost:3000` durante el desarrollo.
 
 ---
 
@@ -356,6 +416,8 @@ Cada endpoint del marco experimental es una Lambda independiente. Esto permite m
 **Objetivo:** Implementar las 5 Lambdas del catálogo. La Lambda `catalog-bulk` es especialmente crítica por el procesamiento de CSV en streaming dentro de los límites de Lambda.
 
 **Dependencias previas:** Fase 4 completada. Las Lambdas de auth funcionan.
+
+> **Modo local-first:** desarrollo y pruebas con `serverless offline` + Docker. La Lambda `catalog-bulk` usa S3 (sección 5.3); en local se puede usar un emulador S3 (LocalStack/MinIO) **o** posponer su prueba end-to-end a la Fase 8 contra el bucket S3 real, documentando esa decisión. La medición de cold start (5.4.2) solo es válida en AWS → se realiza en la Fase 8/11.
 
 ---
 
@@ -418,6 +480,8 @@ Cada endpoint del marco experimental es una Lambda independiente. Esto permite m
 
 **Dependencias previas:** Fase 5 completada.
 
+> **Modo local-first:** desarrollo y pruebas con `serverless offline` + Docker. La transacción ACID y el rollback se validan contra PostgreSQL local. La medición de cold start (6.4.2) y la verificación en CloudWatch (6.4.3) se realizan en AWS (Fases 8/10).
+
 ---
 
 ### 6.1 Lambda orders-create (transacción ACID)
@@ -474,7 +538,9 @@ Cada endpoint del marco experimental es una Lambda independiente. Esto permite m
 
 **Objetivo:** Implementar las 2 Lambdas de reportes con cache Redis agresivo. Estas son las Lambdas con mayor consumo de RAM porque procesan agregaciones SQL pesadas.
 
-**Dependencias previas:** Fase 6 completada. Datos de pedidos disponibles (idealmente seed ejecutado).
+**Dependencias previas:** Fase 6 completada. Datos de pedidos disponibles (idealmente seed local ejecutado).
+
+> **Modo local-first:** desarrollo y pruebas con `serverless offline` + Docker (Redis local para el cache, PostgreSQL local para las agregaciones). Para probar el cache conviene tener datos sembrados en local. La medición de cold start (7.4.2) se realiza en AWS (Fases 8/11).
 
 ---
 
@@ -527,7 +593,9 @@ Cada endpoint del marco experimental es una Lambda independiente. Esto permite m
 
 **Objetivo:** Desplegar las 14 Lambdas + bucket S3 + presign Lambda como un solo stack de CloudFormation. Verificar que todo el sistema funciona como un conjunto cohesivo.
 
-**Dependencias previas:** Fases 4–7 completadas.
+**Dependencias previas:** Fases 4–7 completadas y validadas en local.
+
+> ⚠️ **Ejecutar AHORA la Fase 1 (diferida) antes de continuar:** provisionar RDS PostgreSQL, ElastiCache Redis y RDS Proxy, configurar Security Groups, gestión de costos y publicar el layer (sección 3.3, también diferida). Una vez que los endpoints de AWS estén disponibles y documentados en `infra/aws-resources.md`, configurar `.env.deploy` con esos endpoints y proceder con el despliegue. A partir de aquí todo corre contra AWS real, igual que se midieron el monolito y los microservicios.
 
 ---
 
@@ -835,8 +903,8 @@ Cada endpoint del marco experimental es una Lambda independiente. Esto permite m
 
 | Fase | Nombre | Tareas | Completadas | Pendientes |
 |------|--------|--------|-------------|------------|
-| 0 | Workspace y AWS | 13 | 13 | 0 |
-| 1 | RDS, ElastiCache, RDS Proxy | 15 | 0 | 15 |
+| 0 | Workspace, AWS y entorno local | 17 | 13 | 4 |
+| 1 | RDS, ElastiCache, RDS Proxy *(diferida → antes de Fase 8)* | 15 | 0 | 15 |
 | 2 | Layer compartido | 13 | 0 | 13 |
 | 3 | Serverless Framework base | 11 | 0 | 11 |
 | 4 | Lambdas auth | 14 | 0 | 14 |
@@ -849,7 +917,7 @@ Cada endpoint del marco experimental es una Lambda independiente. Esto permite m
 | 11 | k6 y cold start | 15 | 0 | 15 |
 | 12 | Mediciones y costos | 13 | 0 | 13 |
 | 13 | Equivalencia y comparativa final | 18 | 0 | 18 |
-| **TOTAL** | | **187** | **13** | **174** |
+| **TOTAL** | | **191** | **13** | **178** |
 
 ---
 
