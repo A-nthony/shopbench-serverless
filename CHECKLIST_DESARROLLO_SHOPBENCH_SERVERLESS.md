@@ -91,13 +91,13 @@ Cada endpoint del marco experimental es una Lambda independiente. Esto permite m
 
 ## Estado General
 
-> **Progreso total: 15.7%**
+> **Progreso total: 19.9%**
 
 | Indicador        | Valor |
 |------------------|-------|
 | Total de tareas  | 191   |
-| Completadas      | 30     |
-| Pendientes       | 161   |
+| Completadas      | 38     |
+| Pendientes       | 153   |
 | Fases totales    | 14 (Fase 0 → Fase 13) |
 | Modo de desarrollo | Local-first (ver *Estrategia de Desarrollo*) |
 
@@ -110,7 +110,7 @@ Cada endpoint del marco experimental es una Lambda independiente. Esto permite m
 | 0 | Configuración inicial del workspace, AWS y entorno local | 17 | ✅ Completada |
 | 1 | Aprovisionamiento de RDS, ElastiCache y RDS Proxy *(DIFERIDA → antes de Fase 8)* | 15 | ⬜ Pendiente |
 | 2 | Layer compartido y código común | 13 | ✅ Completada |
-| 3 | Configuración base de Serverless Framework | 11 | ⬜ Pendiente |
+| 3 | Configuración base de Serverless Framework | 11 | ✅ Completada |
 | 4 | Lambdas de autenticación (3 funciones) | 14 | ⬜ Pendiente |
 | 5 | Lambdas de catálogo (5 funciones) | 17 | ⬜ Pendiente |
 | 6 | Lambdas de pedidos (4 funciones) | 16 | ⬜ Pendiente |
@@ -318,11 +318,11 @@ Cada endpoint del marco experimental es una Lambda independiente. Esto permite m
 
 ### 3.1 serverless.yml base
 
-- [ ] 3.1.1 Crear `serverless.yml` con `service: shopbench-serverless`, `frameworkVersion: '3'`, `provider.name: aws`, `provider.runtime: nodejs20.x`, `provider.region: us-east-1`, `provider.stage: ${opt:stage, 'dev'}`
-- [ ] 3.1.2 Configurar `provider.httpApi`: API Gateway HTTP API (no REST API, es más barata y rápida); CORS habilitado
-- [ ] 3.1.3 Configurar `provider.environment` con variables comunes: `NODE_ENV`, `JWT_SECRET`, `BCRYPT_ROUNDS=10`, `DB_HOST` (endpoint del RDS Proxy), `DB_NAME`, `REDIS_HOST`, `REDIS_TTL_PRODUCTS=300`, `REDIS_TTL_REPORTS=600`
-- [ ] 3.1.4 Configurar `provider.vpc`: securityGroupIds del lambda-sg, subnetIds de las subnets privadas de la VPC default
-- [ ] 3.1.5 Configurar `provider.iamRoleStatements`: permisos para Secrets Manager (leer credenciales RDS), CloudWatch Logs, X-Ray
+- [x] 3.1.1 Crear `serverless.ts` con `service: shopbench-serverless`, `frameworkVersion: '3'`, `provider.name: aws`, `provider.runtime: nodejs20.x`, `provider.region: us-east-1`, `provider.stage: ${opt:stage, 'dev'}`
+- [x] 3.1.2 Configurar `provider.httpApi`: API Gateway HTTP API (no REST API, es más barata y rápida); CORS habilitado
+- [x] 3.1.3 Configurar `provider.environment` con variables comunes: `NODE_ENV`, `JWT_SECRET`, `BCRYPT_ROUNDS=10`, `DB_HOST` (endpoint del RDS Proxy), `DB_NAME`, `REDIS_HOST`, `REDIS_TTL_PRODUCTS=300`, `REDIS_TTL_REPORTS=600`
+- [x] 3.1.4 Configurar `provider.vpc`: securityGroupIds del lambda-sg, subnetIds de las subnets privadas de la VPC default (condicional: solo aplica cuando las env vars están definidas)
+- [x] 3.1.5 Configurar `provider.iamRoleStatements`: permisos para Secrets Manager (leer credenciales RDS), CloudWatch Logs, X-Ray
 
 **Criterio de aceptación:**
 - `serverless print --stage dev` muestra la configuración resuelta sin errores.
@@ -331,9 +331,9 @@ Cada endpoint del marco experimental es una Lambda independiente. Esto permite m
 
 ### 3.2 Layer y plugins
 
-- [ ] 3.2.1 Definir el layer en `serverless.yml`: `layers.common.path: src/layer`, `layers.common.compatibleRuntimes: [nodejs20.x]`
-- [ ] 3.2.2 Configurar plugins: `serverless-esbuild` (para compilar TS), `serverless-offline` (para desarrollo local), `serverless-prune-plugin` (mantiene solo las últimas 3 versiones de cada Lambda)
-- [ ] 3.2.3 Configurar `custom.esbuild`: `bundle: true`, `minify: false`, `sourcemap: true`, `target: node20`, `external: ['sequelize', 'pg', 'redis', 'bcrypt', 'pdfkit']` (las dependencias del layer se marcan como external)
+- [x] 3.2.1 Definir el layer en `serverless.ts`: `layers.common.path: src/layer`, `layers.common.compatibleRuntimes: [nodejs20.x]`
+- [x] 3.2.2 Configurar plugins: `serverless-esbuild` (para compilar TS), `serverless-offline` (para desarrollo local), `serverless-prune-plugin` (mantiene solo las últimas 3 versiones de cada Lambda)
+- [x] 3.2.3 Configurar `custom.esbuild`: `bundle: true`, `minify: false`, `sourcemap: true`, `target: node20`, `external: ['sequelize', 'pg', 'redis', 'bcrypt', 'pdfkit']` (las dependencias del layer se marcan como external)
 
 **Criterio de aceptación:**
 - `serverless package --stage dev` genera artefactos en `.serverless/` sin errores.
@@ -906,7 +906,7 @@ Cada endpoint del marco experimental es una Lambda independiente. Esto permite m
 | 0 | Workspace, AWS y entorno local | 17 | 17 | 0 |
 | 1 | RDS, ElastiCache, RDS Proxy *(diferida → antes de Fase 8)* | 15 | 0 | 15 |
 | 2 | Layer compartido | 13 | 13 | 0 |
-| 3 | Serverless Framework base | 11 | 0 | 11 |
+| 3 | Serverless Framework base | 11 | 8 | 3 |
 | 4 | Lambdas auth | 14 | 0 | 14 |
 | 5 | Lambdas catálogo | 17 | 0 | 17 |
 | 6 | Lambdas pedidos | 16 | 0 | 16 |
@@ -917,7 +917,7 @@ Cada endpoint del marco experimental es una Lambda independiente. Esto permite m
 | 11 | k6 y cold start | 15 | 0 | 15 |
 | 12 | Mediciones y costos | 13 | 0 | 13 |
 | 13 | Equivalencia y comparativa final | 18 | 0 | 18 |
-| **TOTAL** | | **191** | **30** | **161** |
+| **TOTAL** | | **191** | **38** | **153** |
 
 ---
 

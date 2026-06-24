@@ -27,8 +27,52 @@ const serverlessConfiguration: AWS = {
       REDIS_TTL_PRODUCTS: '${env:REDIS_TTL_PRODUCTS, "300"}',
       REDIS_TTL_REPORTS: '${env:REDIS_TTL_REPORTS, "600"}',
     },
+    vpc: (() => {
+      const sgId = process.env.VPC_SECURITY_GROUP_ID;
+      const subnets = process.env.VPC_SUBNET_IDS;
+      if (sgId && subnets) {
+        return { securityGroupIds: [sgId], subnetIds: subnets.split(',') };
+      }
+      return { securityGroupIds: [], subnetIds: [] };
+    })(),
+    iamRoleStatements: [
+      {
+        Effect: 'Allow',
+        Action: ['secretsmanager:GetSecretValue'],
+        Resource: [
+          `arn:aws:secretsmanager:${process.env.AWS_REGION || 'us-east-1'}:${process.env.AWS_ACCOUNT_ID || '*'}:secret:shopbench/rds/*`,
+        ],
+      },
+      {
+        Effect: 'Allow',
+        Action: [
+          'logs:CreateLogGroup',
+          'logs:CreateLogStream',
+          'logs:PutLogEvents',
+        ],
+        Resource: [
+          `arn:aws:logs:${process.env.AWS_REGION || 'us-east-1'}:${process.env.AWS_ACCOUNT_ID || '*'}:log-group:/aws/lambda/*:*`,
+        ],
+      },
+      {
+        Effect: 'Allow',
+        Action: ['xray:PutTraceSegments', 'xray:PutTelemetryRecords'],
+        Resource: ['*'],
+      },
+    ],
+    tracing: {
+      lambda: true,
+      apiGateway: true,
+    },
   },
   functions: {},
+  layers: {
+    common: {
+      path: 'src/layer',
+      compatibleRuntimes: ['nodejs20.x'],
+      description: 'Dependencias compartidas: sequelize, pg, redis, bcrypt, jwt, joi, pdfkit, winston, csv-parser',
+    },
+  },
   package: { individually: true },
   custom: {
     esbuild: {
