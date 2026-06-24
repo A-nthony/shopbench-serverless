@@ -108,6 +108,90 @@ const serverlessConfiguration: AWS = {
       ],
       layers: [{ Ref: 'CommonLambdaLayer' }],
     },
+    'catalog-list': {
+      handler: 'src/functions/catalog/list.handler',
+      memorySize: 256,
+      timeout: 5,
+      events: [
+        {
+          httpApi: {
+            method: 'GET',
+            path: '/products',
+          },
+        },
+      ],
+      layers: [{ Ref: 'CommonLambdaLayer' }],
+    },
+    'catalog-get': {
+      handler: 'src/functions/catalog/get.handler',
+      memorySize: 256,
+      timeout: 5,
+      events: [
+        {
+          httpApi: {
+            method: 'GET',
+            path: '/products/{id}',
+          },
+        },
+      ],
+      layers: [{ Ref: 'CommonLambdaLayer' }],
+    },
+    'catalog-search': {
+      handler: 'src/functions/catalog/search.handler',
+      memorySize: 512,
+      timeout: 10,
+      events: [
+        {
+          httpApi: {
+            method: 'GET',
+            path: '/products/search',
+          },
+        },
+      ],
+      layers: [{ Ref: 'CommonLambdaLayer' }],
+    },
+    'catalog-create': {
+      handler: 'src/functions/catalog/create.handler',
+      memorySize: 512,
+      timeout: 10,
+      events: [
+        {
+          httpApi: {
+            method: 'POST',
+            path: '/products',
+          },
+        },
+      ],
+      layers: [{ Ref: 'CommonLambdaLayer' }],
+    },
+    'catalog-bulk-presign': {
+      handler: 'src/functions/catalog/bulk-presign.handler',
+      memorySize: 256,
+      timeout: 10,
+      events: [
+        {
+          httpApi: {
+            method: 'GET',
+            path: '/products/bulk-presign',
+          },
+        },
+      ],
+      layers: [{ Ref: 'CommonLambdaLayer' }],
+    },
+    'catalog-bulk': {
+      handler: 'src/functions/catalog/bulk.handler',
+      memorySize: 1024,
+      timeout: 60,
+      events: [
+        {
+          httpApi: {
+            method: 'POST',
+            path: '/products/bulk',
+          },
+        },
+      ],
+      layers: [{ Ref: 'CommonLambdaLayer' }],
+    },
   },
   layers: {
     common: {
