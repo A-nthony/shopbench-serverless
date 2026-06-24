@@ -65,7 +65,50 @@ const serverlessConfiguration: AWS = {
       apiGateway: true,
     },
   },
-  functions: {},
+  functions: {
+    'auth-register': {
+      handler: 'src/functions/auth/register.handler',
+      memorySize: 512,
+      timeout: 10,
+      events: [
+        {
+          httpApi: {
+            method: 'POST',
+            path: '/auth/register',
+          },
+        },
+      ],
+      layers: [{ Ref: 'CommonLambdaLayer' }],
+    },
+    'auth-login': {
+      handler: 'src/functions/auth/login.handler',
+      memorySize: 512,
+      timeout: 10,
+      events: [
+        {
+          httpApi: {
+            method: 'POST',
+            path: '/auth/login',
+          },
+        },
+      ],
+      layers: [{ Ref: 'CommonLambdaLayer' }],
+    },
+    'auth-me': {
+      handler: 'src/functions/auth/me.handler',
+      memorySize: 256,
+      timeout: 5,
+      events: [
+        {
+          httpApi: {
+            method: 'GET',
+            path: '/auth/me',
+          },
+        },
+      ],
+      layers: [{ Ref: 'CommonLambdaLayer' }],
+    },
+  },
   layers: {
     common: {
       path: 'src/layer',

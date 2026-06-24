@@ -1,17 +1,29 @@
 {
-  "name": "sls-template",
+  "name": "shopbench-serverless",
   "version": "1.0.0",
-  "description": "Serverless aws-nodejs-typescript template",
+  "description": "ShopBench - Arquitectura Serverless (AWS Lambda)",
   "main": "serverless.ts",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "offline": "serverless offline --stage dev --httpPort 3000",
+    "deploy": "serverless deploy --stage dev",
+    "package": "serverless package --stage dev"
   },
   "engines": {
-    "node": ">=14.15.0"
+    "node": ">=18.0.0"
   },
   "dependencies": {
     "@middy/core": "^3.4.0",
-    "@middy/http-json-body-parser": "^3.4.0"
+    "@middy/http-json-body-parser": "^3.4.0",
+    "bcrypt": "^6.0.0",
+    "csv-parser": "^3.2.1",
+    "joi": "^18.2.3",
+    "jsonwebtoken": "^9.0.3",
+    "pdfkit": "^0.19.1",
+    "pg": "^8.22.0",
+    "redis": "^6.0.0",
+    "sequelize": "^6.37.8",
+    "winston": "^3.19.0"
   },
   "devDependencies": {
     "@serverless/typescript": "^3.0.0",
@@ -19,25 +31,16 @@
     "@types/bcrypt": "^6.0.0",
     "@types/jsonwebtoken": "^9.0.10",
     "@types/node": "^14.14.25",
-    "bcrypt": "^6.0.0",
-    "csv-parser": "^3.2.1",
     "esbuild": "^0.14.54",
-    "joi": "^18.2.3",
     "json-schema-to-ts": "^1.5.0",
-    "jsonwebtoken": "^9.0.3",
-    "pdfkit": "^0.19.1",
-    "pg": "^8.22.0",
-    "redis": "^6.0.0",
-    "sequelize": "^6.37.8",
     "serverless": "^3.0.0",
     "serverless-esbuild": "^1.57.2",
     "serverless-offline": "^14.7.3",
     "serverless-prune-plugin": "^2.1.0",
     "ts-node": "^10.4.0",
     "tsconfig-paths": "^3.9.0",
-    "typescript": "^4.9.5",
-    "winston": "^3.19.0"
+    "typescript": "^4.9.5"
   },
-  "author": "The serverless webpack authors (https://github.com/elastic-coders/serverless-webpack)",
+  "author": "ShopBench Experimental",
   "license": "MIT"
 }

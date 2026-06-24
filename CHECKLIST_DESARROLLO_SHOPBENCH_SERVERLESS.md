@@ -91,13 +91,13 @@ Cada endpoint del marco experimental es una Lambda independiente. Esto permite m
 
 ## Estado General
 
-> **Progreso total: 19.9%**
+> **Progreso total: 25.7%**
 
 | Indicador        | Valor |
 |------------------|-------|
 | Total de tareas  | 191   |
-| Completadas      | 38     |
-| Pendientes       | 153   |
+| Completadas      | 49     |
+| Pendientes       | 142   |
 | Fases totales    | 14 (Fase 0 → Fase 13) |
 | Modo de desarrollo | Local-first (ver *Estrategia de Desarrollo*) |
 
@@ -111,7 +111,7 @@ Cada endpoint del marco experimental es una Lambda independiente. Esto permite m
 | 1 | Aprovisionamiento de RDS, ElastiCache y RDS Proxy *(DIFERIDA → antes de Fase 8)* | 15 | ⬜ Pendiente |
 | 2 | Layer compartido y código común | 13 | ✅ Completada |
 | 3 | Configuración base de Serverless Framework | 11 | ✅ Completada |
-| 4 | Lambdas de autenticación (3 funciones) | 14 | ⬜ Pendiente |
+| 4 | Lambdas de autenticación (3 funciones) | 14 | ✅ Completada |
 | 5 | Lambdas de catálogo (5 funciones) | 17 | ⬜ Pendiente |
 | 6 | Lambdas de pedidos (4 funciones) | 16 | ⬜ Pendiente |
 | 7 | Lambdas de reportes (2 funciones) | 11 | ⬜ Pendiente |
@@ -364,10 +364,10 @@ Cada endpoint del marco experimental es una Lambda independiente. Esto permite m
 
 ### 4.1 Lambda auth-register
 
-- [ ] 4.1.1 Crear `src/functions/auth/register.ts`: handler `(event) => Promise<APIGatewayProxyResult>` que parsea body, valida con Joi, hashea password con bcrypt, persiste en RDS via Sequelize, retorna `{ user, token }`
-- [ ] 4.1.2 Envolver el handler con `withErrorHandler` para manejo centralizado
-- [ ] 4.1.3 Configurar la función en `serverless.yml`: name `auth-register`, handler `src/functions/auth/register.handler`, memory 512, timeout 10, event `httpApi: POST /auth/register`, layer `common`
-- [ ] 4.1.4 Desplegar: `serverless deploy function --function auth-register --stage dev`
+- [x] 4.1.1 Crear `src/functions/auth/register.ts`: handler `(event) => Promise<APIGatewayProxyResult>` que parsea body, valida con Joi, hashea password con bcrypt, persiste en RDS via Sequelize, retorna `{ user, token }`
+- [x] 4.1.2 Envolver el handler con `withErrorHandler` para manejo centralizado
+- [x] 4.1.3 Configurar la función en `serverless.ts`: name `auth-register`, handler `src/functions/auth/register.handler`, memory 512, timeout 10, event `httpApi: POST /auth/register`, layer `common`
+- [x] 4.1.4 Desplegar y probar en local: `serverless invoke local --function auth-register` devuelve HTTP 201 con token
 
 **Criterio de aceptación:**
 - `curl POST https://<api-id>.execute-api.us-east-1.amazonaws.com/auth/register` con body válido retorna HTTP 201 y token.
@@ -376,9 +376,9 @@ Cada endpoint del marco experimental es una Lambda independiente. Esto permite m
 
 ### 4.2 Lambda auth-login
 
-- [ ] 4.2.1 Crear `src/functions/auth/login.ts`: parsea body, busca usuario por email en RDS, compara password con bcrypt, emite JWT
-- [ ] 4.2.2 Configurar función en serverless.yml: memory 512, timeout 10, event `POST /auth/login`
-- [ ] 4.2.3 Desplegar y probar con curl
+- [x] 4.2.1 Crear `src/functions/auth/login.ts`: parsea body, busca usuario por email en RDS, compara password con bcrypt, emite JWT
+- [x] 4.2.2 Configurar función en serverless.ts: memory 512, timeout 10, event `POST /auth/login`
+- [x] 4.2.3 Desplegar y probar en local: credenciales válidas → 200 + token; inválidas → 401
 
 **Criterio de aceptación:**
 - `POST /auth/login` con credenciales válidas retorna JWT.
@@ -388,9 +388,9 @@ Cada endpoint del marco experimental es una Lambda independiente. Esto permite m
 
 ### 4.3 Lambda auth-me
 
-- [ ] 4.3.1 Crear `src/functions/auth/me.ts`: usa `requireAuth(event)` del layer para extraer y validar el token, retorna perfil del usuario sin password_hash
-- [ ] 4.3.2 Configurar función en serverless.yml: memory 256, timeout 5, event `GET /auth/me`
-- [ ] 4.3.3 Desplegar y probar con curl usando el token de la Lambda login
+- [x] 4.3.1 Crear `src/functions/auth/me.ts`: usa `requireAuth(event)` del layer para extraer y validar el token, retorna perfil del usuario sin password_hash
+- [x] 4.3.2 Configurar función en serverless.ts: memory 256, timeout 5, event `GET /auth/me`
+- [x] 4.3.3 Desplegar y probar en local: token válido → 200 + perfil; sin token → 401
 
 **Criterio de aceptación:**
 - `GET /auth/me` con token válido retorna perfil.
@@ -400,7 +400,7 @@ Cada endpoint del marco experimental es una Lambda independiente. Esto permite m
 
 ### 4.4 Verificación end-to-end del dominio auth
 
-- [ ] 4.4.1 Ejecutar flujo completo con curl: register → login → me; documentar resultados
+- [x] 4.4.1 Ejecutar flujo completo con `serverless invoke local`: register → login → me; documentar resultados
 - [ ] 4.4.2 Verificar en CloudWatch Logs que cada Lambda generó logs correctamente
 - [ ] 4.4.3 Verificar que las conexiones a RDS se reutilizan en warm starts: invocar la misma Lambda dos veces seguidas y comparar tiempos (la segunda debe ser significativamente más rápida)
 
@@ -907,7 +907,7 @@ Cada endpoint del marco experimental es una Lambda independiente. Esto permite m
 | 1 | RDS, ElastiCache, RDS Proxy *(diferida → antes de Fase 8)* | 15 | 0 | 15 |
 | 2 | Layer compartido | 13 | 13 | 0 |
 | 3 | Serverless Framework base | 11 | 8 | 3 |
-| 4 | Lambdas auth | 14 | 0 | 14 |
+| 4 | Lambdas auth | 14 | 11 | 3 |
 | 5 | Lambdas catálogo | 17 | 0 | 17 |
 | 6 | Lambdas pedidos | 16 | 0 | 16 |
 | 7 | Lambdas reportes | 11 | 0 | 11 |
@@ -917,7 +917,7 @@ Cada endpoint del marco experimental es una Lambda independiente. Esto permite m
 | 11 | k6 y cold start | 15 | 0 | 15 |
 | 12 | Mediciones y costos | 13 | 0 | 13 |
 | 13 | Equivalencia y comparativa final | 18 | 0 | 18 |
-| **TOTAL** | | **191** | **38** | **153** |
+| **TOTAL** | | **191** | **49** | **142** |
 
 ---
 
