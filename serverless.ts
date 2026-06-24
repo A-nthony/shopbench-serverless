@@ -248,6 +248,34 @@ const serverlessConfiguration: AWS = {
       ],
       layers: [{ Ref: 'CommonLambdaLayer' }],
     },
+    'reports-sales': {
+      handler: 'src/functions/reports/sales.handler',
+      memorySize: 1024,
+      timeout: 30,
+      events: [
+        {
+          httpApi: {
+            method: 'GET',
+            path: '/reports/sales',
+          },
+        },
+      ],
+      layers: [{ Ref: 'CommonLambdaLayer' }],
+    },
+    'reports-top': {
+      handler: 'src/functions/reports/top.handler',
+      memorySize: 1024,
+      timeout: 30,
+      events: [
+        {
+          httpApi: {
+            method: 'GET',
+            path: '/reports/top-products',
+          },
+        },
+      ],
+      layers: [{ Ref: 'CommonLambdaLayer' }],
+    },
   },
   layers: {
     common: {

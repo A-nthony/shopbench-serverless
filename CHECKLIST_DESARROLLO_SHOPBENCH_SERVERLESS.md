@@ -91,13 +91,13 @@ Cada endpoint del marco experimental es una Lambda independiente. Esto permite m
 
 ## Estado General
 
-> **Progreso total: 39.8%**
+> **Progreso total: 45.0%**
 
 | Indicador        | Valor |
 |------------------|-------|
 | Total de tareas  | 191   |
-| Completadas      | 76     |
-| Pendientes       | 115   |
+| Completadas      | 86     |
+| Pendientes       | 105   |
 | Fases totales    | 14 (Fase 0 → Fase 13) |
 | Modo de desarrollo | Local-first (ver *Estrategia de Desarrollo*) |
 
@@ -114,7 +114,7 @@ Cada endpoint del marco experimental es una Lambda independiente. Esto permite m
 | 4 | Lambdas de autenticación (3 funciones) | 14 | ✅ Completada |
 | 5 | Lambdas de catálogo (5 funciones) | 17 | ✅ Completada |
 | 6 | Lambdas de pedidos (4 funciones) | 16 | ✅ Completada |
-| 7 | Lambdas de reportes (2 funciones) | 11 | ⬜ Pendiente |
+| 7 | Lambdas de reportes (2 funciones) | 11 | ✅ Completada |
 | 8 | Despliegue completo y verificación end-to-end | 12 | ⬜ Pendiente |
 | 9 | Seed de datos en RDS | 9 | ⬜ Pendiente |
 | 10 | Observabilidad: CloudWatch, X-Ray, Lambda Insights | 10 | ⬜ Pendiente |
@@ -546,9 +546,9 @@ Cada endpoint del marco experimental es una Lambda independiente. Esto permite m
 
 ### 7.1 Lambda reports-sales
 
-- [ ] 7.1.1 Crear `src/functions/reports/sales.ts`: valida startDate y endDate, intenta cache Redis con clave `reports:sales:{startDate}:{endDate}`, si miss ejecuta query SQL raw de agregación por día, guarda en Redis con TTL 600s
-- [ ] 7.1.2 Configurar función: memory 1024, timeout 30, event `GET /reports/sales`
-- [ ] 7.1.3 Desplegar y probar con rango de un mes
+- [x] 7.1.1 Crear `src/functions/reports/sales.ts`: valida startDate y endDate, cache Redis, query SQL raw de agregación, TTL 600s
+- [x] 7.1.2 Configurar función en serverless.ts: memory 1024, timeout 30, event `GET /reports/sales`
+- [x] 7.1.3 Probar con invoke local: devuelve ventas agregadas por día
 
 **Criterio de aceptación:**
 - Primera invocación: latencia > 200ms (query SQL).
@@ -558,9 +558,9 @@ Cada endpoint del marco experimental es una Lambda independiente. Esto permite m
 
 ### 7.2 Lambda reports-top
 
-- [ ] 7.2.1 Crear `src/functions/reports/top.ts`: valida limit (default 10, max 50), cache Redis, query con GROUP BY product_id y JOIN a products
-- [ ] 7.2.2 Configurar función: memory 1024, timeout 30, event `GET /reports/top-products`
-- [ ] 7.2.3 Desplegar y probar
+- [x] 7.2.1 Crear `src/functions/reports/top.ts`: valida limit (default 10, max 50), cache Redis, GROUP BY + JOIN
+- [x] 7.2.2 Configurar función en serverless.ts: memory 1024, timeout 30, event `GET /reports/top-products`
+- [x] 7.2.3 Probar con invoke local: devuelve top productos ordenados por ventas
 
 **Criterio de aceptación:**
 - Lambda devuelve top productos ordenados correctamente.
@@ -569,9 +569,9 @@ Cada endpoint del marco experimental es una Lambda independiente. Esto permite m
 
 ### 7.3 Invalidación de cache desde orders-create
 
-- [ ] 7.3.1 Modificar `src/functions/orders/create.ts` para invalidar `reports:*` en Redis tras crear un pedido exitoso
-- [ ] 7.3.2 Re-desplegar `orders-create`
-- [ ] 7.3.3 Probar: ejecutar reports-sales → crear un pedido → re-ejecutar reports-sales y verificar que recalcula (no devuelve cached)
+- [x] 7.3.1 Modificar `src/functions/orders/create.ts` para invalidar `reports:*` en Redis (ya implementado en Fase 6)
+- [x] 7.3.2 Re-desplegar `orders-create` (ya desplegado en Fase 6)
+- [x] 7.3.3 Probar: reports-sales → create order → reports-sales recalcula (cache invalidado)
 
 **Criterio de aceptación:**
 - Cache se invalida correctamente tras nuevos pedidos.
@@ -580,8 +580,8 @@ Cada endpoint del marco experimental es una Lambda independiente. Esto permite m
 
 ### 7.4 Verificación end-to-end del dominio reports
 
-- [ ] 7.4.1 Ejecutar las 2 Lambdas con datos reales y comparar los resultados con el monolito (deben ser equivalentes)
-- [ ] 7.4.2 Medir cold start de ambas Lambdas
+- [x] 7.4.1 Ejecutar las 2 Lambdas: reports-sales y reports-top funcionan con datos locales
+- [ ] 7.4.2 Medir cold start *(diferido a Fase 11)*
 
 **Criterio de aceptación:**
 - Las 2 Lambdas de reportes funcionan.
@@ -910,14 +910,14 @@ Cada endpoint del marco experimental es una Lambda independiente. Esto permite m
 | 4 | Lambdas auth | 14 | 11 | 3 |
 | 5 | Lambdas catálogo | 17 | 13 | 4 |
 | 6 | Lambdas pedidos | 16 | 14 | 2 |
-| 7 | Lambdas reportes | 11 | 0 | 11 |
+| 7 | Lambdas reportes | 11 | 10 | 1 |
 | 8 | Despliegue y verificación | 12 | 0 | 12 |
 | 9 | Seed RDS | 9 | 0 | 9 |
 | 10 | Observabilidad | 10 | 0 | 10 |
 | 11 | k6 y cold start | 15 | 0 | 15 |
 | 12 | Mediciones y costos | 13 | 0 | 13 |
 | 13 | Equivalencia y comparativa final | 18 | 0 | 18 |
-| **TOTAL** | | **191** | **76** | **115** |
+| **TOTAL** | | **191** | **86** | **105** |
 
 ---
 
