@@ -16,6 +16,12 @@ export function getDb(): Sequelize {
       port: parseInt(process.env.DB_PORT || '5432', 10),
       dialect: 'postgres',
       logging: process.env.NODE_ENV === 'development' ? console.log : false,
+      // RDS Proxy exige TLS (RequireTLS=true). En local Docker no hay SSL.
+      // Se activa con DB_SSL=true; rejectUnauthorized=false porque el proxy
+      // presenta el CA de Amazon RDS y no validamos la cadena en el experimento.
+      ...(process.env.DB_SSL === 'true'
+        ? { dialectOptions: { ssl: { require: true, rejectUnauthorized: false } } }
+        : {}),
       pool: {
         min: parseInt(process.env.DB_POOL_MIN || '2', 10),
         max: parseInt(process.env.DB_POOL_MAX || '10', 10),

@@ -6,3 +6,5 @@ dist/
 logs/
 k6/results/
 .env.deploy
+.env.deploy.*
+.esbuild/

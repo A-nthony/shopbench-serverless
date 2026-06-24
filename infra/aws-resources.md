@@ -81,6 +81,28 @@ que el Free plan bloqueaba con `FreeTierRestrictionError`. Costo cubierto por cr
 - Política inline `ShopbenchSecretsManager` añadida al usuario `shopbench-deploy`
   (faltaba en Fase 0; scoped a `shopbench/*`)
 
+## Despliegue serverless (Fase 8)
+
+| Campo | Valor |
+|---|---|
+| Stack CloudFormation | `shopbench-serverless-dev` (CREATE_COMPLETE) |
+| **API base (dev)** | `https://evngncxjlk.execute-api.us-east-1.amazonaws.com` |
+| Funciones | 15 Lambdas (14 endpoints + presign) + layer `common:1` |
+| Bucket CSV | `shopbench-csv-uploads-dev` (lifecycle 1 día) |
+| VPC endpoint S3 | `vpce-0521c51fb7dd37fc1` (gateway, gratis) |
+| **Tiempo de despliegue (H3)** | **386s** (`serverless deploy` desde cero) |
+| Lambda SG | `sg-0010fc86d6e527aa8` · subnets a/b/c |
+| Conexión a RDS | vía RDS Proxy con TLS (`DB_SSL=true`), auth por Secrets (IAM disabled) |
+
+**Smoke test (8/8 OK):** register → login → create product → list → create order →
+invoice (PDF) → reports/sales → reports/top-products. Ver `scripts/smoke-test.sh`.
+
+⚠️ Warning conocido: `catalog-bulk` tiene timeout 60s pero HTTP API limita a 30s.
+Aceptable porque la carga masiva es asíncrona vía S3; revisar si se mide ese endpoint.
+
+### Permisos añadidos al usuario `shopbench-deploy` en Fase 8
+- `AmazonS3FullAccess` (bucket de artefactos de serverless + bucket de la app).
+
 ## Costos / alarmas (1.5)
 
 - SNS topic `shopbench-billing-alerts` → email `anthonyloor462@gmail.com` (⚠️ confirmar suscripción)

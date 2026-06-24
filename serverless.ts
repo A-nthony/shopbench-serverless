@@ -26,6 +26,8 @@ const serverlessConfiguration: AWS = {
       BCRYPT_ROUNDS: '${env:BCRYPT_ROUNDS, "10"}',
       REDIS_TTL_PRODUCTS: '${env:REDIS_TTL_PRODUCTS, "300"}',
       REDIS_TTL_REPORTS: '${env:REDIS_TTL_REPORTS, "600"}',
+      DB_SSL: '${env:DB_SSL, "false"}',
+      STAGE: '${sls:stage}',
     },
     vpc: (() => {
       const sgId = process.env.VPC_SECURITY_GROUP_ID;
@@ -35,31 +37,40 @@ const serverlessConfiguration: AWS = {
       }
       return { securityGroupIds: [], subnetIds: [] };
     })(),
-    iamRoleStatements: [
-      {
-        Effect: 'Allow',
-        Action: ['secretsmanager:GetSecretValue'],
-        Resource: [
-          `arn:aws:secretsmanager:${process.env.AWS_REGION || 'us-east-1'}:${process.env.AWS_ACCOUNT_ID || '*'}:secret:shopbench/rds/*`,
+    iam: {
+      role: {
+        statements: [
+          {
+            Effect: 'Allow',
+            Action: ['secretsmanager:GetSecretValue'],
+            Resource: [
+              `arn:aws:secretsmanager:${process.env.AWS_REGION || 'us-east-1'}:${process.env.AWS_ACCOUNT_ID || '*'}:secret:shopbench/rds/*`,
+            ],
+          },
+          {
+            Effect: 'Allow',
+            Action: ['s3:PutObject', 's3:GetObject'],
+            Resource: ['arn:aws:s3:::shopbench-csv-uploads-${sls:stage}/*'],
+          },
+          {
+            Effect: 'Allow',
+            Action: [
+              'logs:CreateLogGroup',
+              'logs:CreateLogStream',
+              'logs:PutLogEvents',
+            ],
+            Resource: [
+              `arn:aws:logs:${process.env.AWS_REGION || 'us-east-1'}:${process.env.AWS_ACCOUNT_ID || '*'}:log-group:/aws/lambda/*:*`,
+            ],
+          },
+          {
+            Effect: 'Allow',
+            Action: ['xray:PutTraceSegments', 'xray:PutTelemetryRecords'],
+            Resource: ['*'],
+          },
         ],
       },
-      {
-        Effect: 'Allow',
-        Action: [
-          'logs:CreateLogGroup',
-          'logs:CreateLogStream',
-          'logs:PutLogEvents',
-        ],
-        Resource: [
-          `arn:aws:logs:${process.env.AWS_REGION || 'us-east-1'}:${process.env.AWS_ACCOUNT_ID || '*'}:log-group:/aws/lambda/*:*`,
-        ],
-      },
-      {
-        Effect: 'Allow',
-        Action: ['xray:PutTraceSegments', 'xray:PutTelemetryRecords'],
-        Resource: ['*'],
-      },
-    ],
+    },
     tracing: {
       lambda: true,
       apiGateway: true,
@@ -282,6 +293,21 @@ const serverlessConfiguration: AWS = {
       path: 'src/layer',
       compatibleRuntimes: ['nodejs20.x'],
       description: 'Dependencias compartidas: sequelize, pg, redis, bcrypt, jwt, joi, pdfkit, winston, csv-parser',
+    },
+  },
+  resources: {
+    Resources: {
+      CsvUploadsBucket: {
+        Type: 'AWS::S3::Bucket',
+        Properties: {
+          BucketName: 'shopbench-csv-uploads-${sls:stage}',
+          LifecycleConfiguration: {
+            Rules: [
+              { Id: 'expire-uploads', Status: 'Enabled', ExpirationInDays: 1 },
+            ],
+          },
+        },
+      },
     },
   },
   package: { individually: true },

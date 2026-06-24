@@ -115,7 +115,7 @@ Cada endpoint del marco experimental es una Lambda independiente. Esto permite m
 | 5 | Lambdas de catálogo (5 funciones) | 17 | ✅ Completada |
 | 6 | Lambdas de pedidos (4 funciones) | 16 | ✅ Completada |
 | 7 | Lambdas de reportes (2 funciones) | 11 | ✅ Completada |
-| 8 | Despliegue completo y verificación end-to-end | 12 | ⬜ Pendiente |
+| 8 | Despliegue completo y verificación end-to-end | 12 | ✅ Completada |
 | 9 | Seed de datos en RDS | 9 | ⬜ Pendiente |
 | 10 | Observabilidad: CloudWatch, X-Ray, Lambda Insights | 10 | ⬜ Pendiente |
 | 11 | Scripts k6 adaptados y medición de cold start | 15 | ⬜ Pendiente |
@@ -343,8 +343,8 @@ Cada endpoint del marco experimental es una Lambda independiente. Esto permite m
 
 ### 3.3 Despliegue inicial del layer
 
-- [ ] 3.3.1 Desplegar solo el layer: `serverless deploy --stage dev` (en este punto sin funciones, solo el layer)
-- [ ] 3.3.2 Verificar en AWS Console que el layer `shopbench-serverless-dev-common` fue creado y que su versión es 1
+- [x] 3.3.1 ~~Despliegue solo del layer~~ → el layer se publicó junto al deploy completo en Fase 8
+- [x] 3.3.2 Layer `common` creado, versión 1 (`arn:aws:lambda:us-east-1:051918171523:layer:common:1`)
 
 **Criterio de aceptación:**
 - Layer publicado en AWS.
@@ -601,10 +601,10 @@ Cada endpoint del marco experimental es una Lambda independiente. Esto permite m
 
 ### 8.1 Despliegue unificado
 
-- [ ] 8.1.1 Ejecutar `serverless deploy --stage dev` (despliegue completo, no incremental); registrar el tiempo total desde el comando hasta que CloudFormation reporta `CREATE_COMPLETE` o `UPDATE_COMPLETE`. **Esta es la métrica de tiempo de despliegue de serverless para H3.**
-- [ ] 8.1.2 Verificar en AWS Console que las 14 Lambdas + 1 Lambda presign están desplegadas
-- [ ] 8.1.3 Verificar que el API Gateway HTTP API tiene 15 rutas configuradas (14 endpoints + presign)
-- [ ] 8.1.4 Documentar el endpoint base de API Gateway en `infra/aws-resources.md`
+- [x] 8.1.1 `serverless deploy --stage dev` ejecutado: **386s** desde el comando hasta `CREATE_COMPLETE`. **(métrica H3 de tiempo de despliegue serverless)**
+- [x] 8.1.2 15 Lambdas desplegadas (14 endpoints + `catalog-bulk-presign`)
+- [x] 8.1.3 API Gateway HTTP API con 15 rutas (verificado en la salida de endpoints del deploy)
+- [x] 8.1.4 Endpoint base documentado en `infra/aws-resources.md`: `https://evngncxjlk.execute-api.us-east-1.amazonaws.com`
 
 **Criterio de aceptación:**
 - Stack CloudFormation `shopbench-serverless-dev` en estado COMPLETE.
@@ -614,9 +614,9 @@ Cada endpoint del marco experimental es una Lambda independiente. Esto permite m
 
 ### 8.2 Smoke test end-to-end
 
-- [ ] 8.2.1 Crear script `scripts/smoke-test.sh` que ejecuta con curl: register → login → create product → list products → create order → get invoice → reports/sales → reports/top-products
-- [ ] 8.2.2 Ejecutar el smoke test y verificar que todos los pasos devuelven los códigos HTTP esperados
-- [ ] 8.2.3 Documentar el resultado del smoke test
+- [x] 8.2.1 Creado `scripts/smoke-test.sh` (8 pasos con curl)
+- [x] 8.2.2 Smoke test ejecutado: **8/8 pasos OK** (201/200 esperados)
+- [x] 8.2.3 Resultado documentado en `infra/aws-resources.md`
 
 **Criterio de aceptación:**
 - Smoke test pasa los 8 pasos.
@@ -625,8 +625,8 @@ Cada endpoint del marco experimental es una Lambda independiente. Esto permite m
 
 ### 8.3 Configuración de etapas (dev vs prod)
 
-- [ ] 8.3.1 Documentar en `docs/stages.md` la diferencia entre stages: `dev` (para desarrollo, sin alarmas), `prod` (para mediciones experimentales finales, con alarmas y métricas detalladas)
-- [ ] 8.3.2 Crear archivo `.env.deploy.dev` y `.env.deploy.prod` con variables específicas por stage
+- [x] 8.3.1 Documentado en `docs/stages.md` (dev vs prod)
+- [x] 8.3.2 Creados `.env.deploy.dev` y `.env.deploy.prod` (gitignored)
 
 **Criterio de aceptación:**
 - Documentación de stages disponible.
@@ -911,7 +911,7 @@ Cada endpoint del marco experimental es una Lambda independiente. Esto permite m
 | 5 | Lambdas catálogo | 17 | 13 | 4 |
 | 6 | Lambdas pedidos | 16 | 14 | 2 |
 | 7 | Lambdas reportes | 11 | 10 | 1 |
-| 8 | Despliegue y verificación | 12 | 0 | 12 |
+| 8 | Despliegue y verificación | 12 | 12 | 0 |
 | 9 | Seed RDS | 9 | 0 | 9 |
 | 10 | Observabilidad | 10 | 0 | 10 |
 | 11 | k6 y cold start | 15 | 0 | 15 |
