@@ -91,13 +91,13 @@ Cada endpoint del marco experimental es una Lambda independiente. Esto permite m
 
 ## Estado General
 
-> **Progreso total: 6.8%**
+> **Progreso total: 8.9%**
 
 | Indicador        | Valor |
 |------------------|-------|
 | Total de tareas  | 191   |
-| Completadas      | 13     |
-| Pendientes       | 178   |
+| Completadas      | 17     |
+| Pendientes       | 174   |
 | Fases totales    | 14 (Fase 0 → Fase 13) |
 | Modo de desarrollo | Local-first (ver *Estrategia de Desarrollo*) |
 
@@ -107,7 +107,7 @@ Cada endpoint del marco experimental es una Lambda independiente. Esto permite m
 
 | Fase | Nombre | Tareas | Estado |
 |------|--------|--------|--------|
-| 0 | Configuración inicial del workspace, AWS y entorno local | 17 | 🔄 En progreso |
+| 0 | Configuración inicial del workspace, AWS y entorno local | 17 | ✅ Completada |
 | 1 | Aprovisionamiento de RDS, ElastiCache y RDS Proxy *(DIFERIDA → antes de Fase 8)* | 15 | ⬜ Pendiente |
 | 2 | Layer compartido y código común | 13 | ⬜ Pendiente |
 | 3 | Configuración base de Serverless Framework | 11 | ⬜ Pendiente |
@@ -176,10 +176,10 @@ Cada endpoint del marco experimental es una Lambda independiente. Esto permite m
 
 > Este entorno sustituye a RDS + ElastiCache durante el desarrollo (Fases 2–7). Ver *Estrategia de Desarrollo: Local-First*. **Es la siguiente tarea a ejecutar.**
 
-- [ ] 0.4.1 Crear `docker-compose.yml` en la raíz con 2 servicios: `postgres` (imagen `postgres:16`, puerto 5432, DB `shopbench`, usuario `shopbench_admin`, password local) y `redis` (imagen `redis:7`, puerto 6379); volúmenes nombrados para persistencia entre sesiones
-- [ ] 0.4.2 Crear `.env.local` con `DB_HOST=localhost`, `DB_PORT=5432`, `DB_NAME=shopbench`, `DB_USER=shopbench_admin`, `DB_PASSWORD=...`, `REDIS_HOST=localhost`, `REDIS_PORT=6379`, `JWT_SECRET`, `BCRYPT_ROUNDS=10`, `REDIS_TTL_PRODUCTS=300`, `REDIS_TTL_REPORTS=600` (añadir `.env.local` al `.gitignore`)
-- [ ] 0.4.3 Crear `scripts/init.sql` con las 4 tablas idénticas al monolito (users, products, orders, order_items) con los mismos índices; montarlo en `docker-entrypoint-initdb.d` del servicio postgres para que se cree el esquema al levantar el contenedor
-- [ ] 0.4.4 Levantar el entorno con `docker compose up -d` y verificar: `psql` lista las 4 tablas y `redis-cli ping` devuelve `PONG`
+- [x] 0.4.1 Crear `docker-compose.yml` en la raíz con 2 servicios: `postgres` (imagen `postgres:16`, puerto 5432, DB `shopbench`, usuario `shopbench_admin`, password local) y `redis` (imagen `redis:7`, puerto 6379); volúmenes nombrados para persistencia entre sesiones
+- [x] 0.4.2 Crear `.env.local` con `DB_HOST=localhost`, `DB_PORT=5432`, `DB_NAME=shopbench`, `DB_USER=shopbench_admin`, `DB_PASSWORD=...`, `REDIS_HOST=localhost`, `REDIS_PORT=6379`, `JWT_SECRET`, `BCRYPT_ROUNDS=10`, `REDIS_TTL_PRODUCTS=300`, `REDIS_TTL_REPORTS=600` (añadir `.env.local` al `.gitignore`)
+- [x] 0.4.3 Crear `scripts/init.sql` con las 4 tablas idénticas al monolito (users, products, orders, order_items) con los mismos índices; montarlo en `docker-entrypoint-initdb.d` del servicio postgres para que se cree el esquema al levantar el contenedor
+- [x] 0.4.4 Levantar el entorno con `docker compose up -d` y verificar: `psql` lista las 4 tablas y `redis-cli ping` devuelve `PONG`
 
 **Criterio de aceptación:**
 - `docker compose up -d` levanta PostgreSQL 16 y Redis 7 accesibles en localhost.
@@ -903,7 +903,7 @@ Cada endpoint del marco experimental es una Lambda independiente. Esto permite m
 
 | Fase | Nombre | Tareas | Completadas | Pendientes |
 |------|--------|--------|-------------|------------|
-| 0 | Workspace, AWS y entorno local | 17 | 13 | 4 |
+| 0 | Workspace, AWS y entorno local | 17 | 17 | 0 |
 | 1 | RDS, ElastiCache, RDS Proxy *(diferida → antes de Fase 8)* | 15 | 0 | 15 |
 | 2 | Layer compartido | 13 | 0 | 13 |
 | 3 | Serverless Framework base | 11 | 0 | 11 |
@@ -917,7 +917,7 @@ Cada endpoint del marco experimental es una Lambda independiente. Esto permite m
 | 11 | k6 y cold start | 15 | 0 | 15 |
 | 12 | Mediciones y costos | 13 | 0 | 13 |
 | 13 | Equivalencia y comparativa final | 18 | 0 | 18 |
-| **TOTAL** | | **191** | **13** | **178** |
+| **TOTAL** | | **191** | **17** | **174** |
 
 ---
 

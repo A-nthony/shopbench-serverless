@@ -1,0 +1,48 @@
+version: "3.9"
+
+networks:
+  shopbench-net:
+    driver: bridge
+
+volumes:
+  postgres_data:
+  redis_data:
+
+services:
+  postgres:
+    container_name: shopbench-postgres
+    image: postgres:16-alpine
+    restart: unless-stopped
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_DB: shopbench
+      POSTGRES_USER: shopbench_admin
+      POSTGRES_PASSWORD: shopbench_local_pass
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./scripts/init.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U shopbench_admin -d shopbench"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - shopbench-net
+
+  redis:
+    container_name: shopbench-redis
+    image: redis:7-alpine
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - shopbench-net
+    command: redis-server --save 60 1 --loglevel warning
