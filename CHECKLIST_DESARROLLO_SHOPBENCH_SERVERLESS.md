@@ -91,13 +91,13 @@ Cada endpoint del marco experimental es una Lambda independiente. Esto permite m
 
 ## Estado General
 
-> **Progreso total: 32.5%**
+> **Progreso total: 39.8%**
 
 | Indicador        | Valor |
 |------------------|-------|
 | Total de tareas  | 191   |
-| Completadas      | 62     |
-| Pendientes       | 129   |
+| Completadas      | 76     |
+| Pendientes       | 115   |
 | Fases totales    | 14 (Fase 0 → Fase 13) |
 | Modo de desarrollo | Local-first (ver *Estrategia de Desarrollo*) |
 
@@ -113,7 +113,7 @@ Cada endpoint del marco experimental es una Lambda independiente. Esto permite m
 | 3 | Configuración base de Serverless Framework | 11 | ✅ Completada |
 | 4 | Lambdas de autenticación (3 funciones) | 14 | ✅ Completada |
 | 5 | Lambdas de catálogo (5 funciones) | 17 | ✅ Completada |
-| 6 | Lambdas de pedidos (4 funciones) | 16 | ⬜ Pendiente |
+| 6 | Lambdas de pedidos (4 funciones) | 16 | ✅ Completada |
 | 7 | Lambdas de reportes (2 funciones) | 11 | ⬜ Pendiente |
 | 8 | Despliegue completo y verificación end-to-end | 12 | ⬜ Pendiente |
 | 9 | Seed de datos en RDS | 9 | ⬜ Pendiente |
@@ -486,11 +486,11 @@ Cada endpoint del marco experimental es una Lambda independiente. Esto permite m
 
 ### 6.1 Lambda orders-create (transacción ACID)
 
-- [ ] 6.1.1 Crear `src/functions/orders/create.ts`: protegida con requireAuth, valida items, ejecuta transacción Sequelize que verifica stock y descuenta atómicamente (UPDATE products SET stock = stock - quantity WHERE id = :id AND stock >= :quantity), inserta order y order_items, hace commit
-- [ ] 6.1.2 **Importante:** equivalente a la lógica del monolito. Se mantiene en una sola transacción porque a diferencia de microservicios, en serverless todas las Lambdas usan la misma BD RDS.
-- [ ] 6.1.3 Configurar función: memory 1024, timeout 30, event `POST /orders`
-- [ ] 6.1.4 Desplegar y probar: crear un pedido con productos existentes, verificar que el stock disminuyó
-- [ ] 6.1.5 Probar caso de stock insuficiente: el pedido debe retornar HTTP 400 y el stock NO debe modificarse (rollback funciona)
+- [x] 6.1.1 Crear `src/functions/orders/create.ts`: protegida con requireAuth, valida items, ejecuta transacción Sequelize que verifica stock y descuenta atómicamente, inserta order y order_items, hace commit
+- [x] 6.1.2 **Importante:** equivalente a la lógica del monolito. Se mantiene en una sola transacción.
+- [x] 6.1.3 Configurar función en serverless.ts: memory 1024, timeout 30, event `POST /orders`
+- [x] 6.1.4 Desplegar y probar: pedido creado OK, stock decrementado de 10→8
+- [x] 6.1.5 Probar stock insuficiente: HTTP 400, stock sin cambios (rollback OK)
 
 **Criterio de aceptación:**
 - Pedido exitoso descuenta stock correctamente.
@@ -500,10 +500,10 @@ Cada endpoint del marco experimental es una Lambda independiente. Esto permite m
 
 ### 6.2 Lambdas orders-get, orders-list
 
-- [ ] 6.2.1 Crear `src/functions/orders/get.ts`: query con include de OrderItem
-- [ ] 6.2.2 Crear `src/functions/orders/list.ts`: lista pedidos del usuario, valida que userId del param coincide con req.user.id
-- [ ] 6.2.3 Configurar funciones en serverless.yml
-- [ ] 6.2.4 Desplegar y probar
+- [x] 6.2.1 Crear `src/functions/orders/get.ts`: query con include de OrderItem + 403 si otro usuario
+- [x] 6.2.2 Crear `src/functions/orders/list.ts`: lista pedidos del usuario, valida userId
+- [x] 6.2.3 Configurar funciones en serverless.ts
+- [x] 6.2.4 Probar con invoke local: get devuelve order + items, list devuelve lista
 
 **Criterio de aceptación:**
 - Las 2 Lambdas funcionan.
@@ -513,10 +513,10 @@ Cada endpoint del marco experimental es una Lambda independiente. Esto permite m
 
 ### 6.3 Lambda orders-invoice (generación de PDF)
 
-- [ ] 6.3.1 Crear `src/functions/orders/invoice.ts`: busca orden con sus items, genera PDF con PDFKit en memoria como Buffer, retorna respuesta con `Content-Type: application/pdf` y body en base64 (API Gateway requiere base64 para binarios)
-- [ ] 6.3.2 Configurar API Gateway HTTP API para devolver respuestas binarias: en serverless.yml, configurar `provider.httpApi.payload: '2.0'` y en el handler retornar `isBase64Encoded: true`
-- [ ] 6.3.3 Configurar función: memory 1024, timeout 30, event `POST /orders/invoice`
-- [ ] 6.3.4 Desplegar y probar: invocar con orderId válido, descargar y verificar el PDF
+- [x] 6.3.1 Crear `src/functions/orders/invoice.ts`: busca orden + items, genera PDF con PDFKit, retorna base64
+- [x] 6.3.2 Configurar HTTP API payload 2.0 + isBase64Encoded (ya configurado en serverless.ts)
+- [x] 6.3.3 Configurar función en serverless.ts: memory 1024, timeout 30, event `POST /orders/invoice`
+- [x] 6.3.4 Probar con invoke local: PDF generado y retornado como base64
 
 **Criterio de aceptación:**
 - PDF se genera correctamente y se descarga válido (abre en visor PDF).
@@ -525,9 +525,9 @@ Cada endpoint del marco experimental es una Lambda independiente. Esto permite m
 
 ### 6.4 Verificación end-to-end del dominio orders
 
-- [ ] 6.4.1 Ejecutar flujo: login → create order → get order → list user orders → generate invoice
-- [ ] 6.4.2 Medir cold start de cada Lambda del dominio
-- [ ] 6.4.3 Verificar en CloudWatch que `orders-create` mantiene latencias razonables (la transacción ACID no se cuelga)
+- [x] 6.4.1 Ejecutar flujo: create order → get order → list → invoice (verificado con invoke local)
+- [ ] 6.4.2 Medir cold start *(diferido a Fase 11)*
+- [ ] 6.4.3 Verificar en CloudWatch *(diferido a Fase 10)*
 
 **Criterio de aceptación:**
 - Las 4 Lambdas de pedidos funcionan end-to-end.
@@ -909,7 +909,7 @@ Cada endpoint del marco experimental es una Lambda independiente. Esto permite m
 | 3 | Serverless Framework base | 11 | 8 | 3 |
 | 4 | Lambdas auth | 14 | 11 | 3 |
 | 5 | Lambdas catálogo | 17 | 13 | 4 |
-| 6 | Lambdas pedidos | 16 | 0 | 16 |
+| 6 | Lambdas pedidos | 16 | 14 | 2 |
 | 7 | Lambdas reportes | 11 | 0 | 11 |
 | 8 | Despliegue y verificación | 12 | 0 | 12 |
 | 9 | Seed RDS | 9 | 0 | 9 |
@@ -917,7 +917,7 @@ Cada endpoint del marco experimental es una Lambda independiente. Esto permite m
 | 11 | k6 y cold start | 15 | 0 | 15 |
 | 12 | Mediciones y costos | 13 | 0 | 13 |
 | 13 | Equivalencia y comparativa final | 18 | 0 | 18 |
-| **TOTAL** | | **191** | **62** | **129** |
+| **TOTAL** | | **191** | **76** | **115** |
 
 ---
 

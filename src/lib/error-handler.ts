@@ -28,6 +28,14 @@ export function withErrorHandler(handler: Handler): Handler {
         return badRequest(error.message);
       }
 
+      if (error.statusCode === 400) {
+        return badRequest(error.message);
+      }
+
+      if (error.statusCode === 404) {
+        return notFound(error.message);
+      }
+
       return serverError(error.message);
     }
   };

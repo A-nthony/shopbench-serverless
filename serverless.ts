@@ -192,6 +192,62 @@ const serverlessConfiguration: AWS = {
       ],
       layers: [{ Ref: 'CommonLambdaLayer' }],
     },
+    'orders-create': {
+      handler: 'src/functions/orders/create.handler',
+      memorySize: 1024,
+      timeout: 30,
+      events: [
+        {
+          httpApi: {
+            method: 'POST',
+            path: '/orders',
+          },
+        },
+      ],
+      layers: [{ Ref: 'CommonLambdaLayer' }],
+    },
+    'orders-get': {
+      handler: 'src/functions/orders/get.handler',
+      memorySize: 256,
+      timeout: 5,
+      events: [
+        {
+          httpApi: {
+            method: 'GET',
+            path: '/orders/{id}',
+          },
+        },
+      ],
+      layers: [{ Ref: 'CommonLambdaLayer' }],
+    },
+    'orders-list': {
+      handler: 'src/functions/orders/list.handler',
+      memorySize: 512,
+      timeout: 10,
+      events: [
+        {
+          httpApi: {
+            method: 'GET',
+            path: '/orders/user/{userId}',
+          },
+        },
+      ],
+      layers: [{ Ref: 'CommonLambdaLayer' }],
+    },
+    'orders-invoice': {
+      handler: 'src/functions/orders/invoice.handler',
+      memorySize: 1024,
+      timeout: 30,
+      events: [
+        {
+          httpApi: {
+            method: 'POST',
+            path: '/orders/invoice',
+          },
+        },
+      ],
+      layers: [{ Ref: 'CommonLambdaLayer' }],
+    },
   },
   layers: {
     common: {
