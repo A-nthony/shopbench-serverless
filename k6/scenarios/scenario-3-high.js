@@ -30,13 +30,18 @@ export function setup() {
   const registerData = registerRes.json();
   const token = registerData.token;
 
-  const productsRes = http.get(`${BASE_URL}/products?limit=100`, {
+  // Repartir los pedidos sobre TODO el catálogo (como el monolito con limit=5000),
+  // para no agotar el stock de un subconjunto pequeño. La Lambda list limita a
+  // limit<=100, así que pedimos 1 registro solo para leer pagination.total y, dado
+  // que el seed usa RESTART IDENTITY (ids contiguos 1..total), construimos el rango.
+  const metaRes = http.get(`${BASE_URL}/products?limit=1`, {
     headers: { 'Content-Type': 'application/json' },
   });
+  const total = (metaRes.json('pagination.total')) || 0;
   const ids = [];
-  const products = productsRes.json();
-  if (products && products.products) {
-    for (const p of products.products) ids.push(p.id);
+  for (let i = 1; i <= total; i++) ids.push(i);
+  if (ids.length === 0) {
+    for (let i = 1; i <= 5000; i++) ids.push(i);
   }
 
   return { token, ids };

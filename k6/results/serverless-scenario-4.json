@@ -1,0 +1,173 @@
+{
+    "metrics": {
+        "http_req_sending": {
+            "min": 0.0313,
+            "med": 0.086809,
+            "max": 0.563892,
+            "p(90)": 0.140849,
+            "p(95)": 0.168471,
+            "avg": 0.09706544850498336
+        },
+        "data_sent": {
+            "count": 3304390,
+            "rate": 235644.8288617277
+        },
+        "vus": {
+            "value": 1,
+            "min": 0,
+            "max": 10
+        },
+        "http_req_duration{expected_response:true}": {
+            "max": 2334.339047,
+            "p(90)": 469.634079,
+            "p(95)": 1222.486024,
+            "avg": 337.4924615016614,
+            "min": 112.271098,
+            "med": 223.292784
+        },
+        "checks": {
+            "passes": 401,
+            "fails": 0,
+            "value": 1
+        },
+        "iteration_duration": {
+            "max": 7031.605013,
+            "p(90)": 1843.2594075000256,
+            "p(95)": 4584.54256195,
+            "avg": 1129.9182080299993,
+            "min": 498.828534,
+            "med": 657.9581125
+        },
+        "http_req_waiting": {
+            "p(95)": 1222.319372,
+            "avg": 336.4585106013287,
+            "min": 112.110975,
+            "med": 222.684489,
+            "max": 2334.145554,
+            "p(90)": 469.437448
+        },
+        "http_req_failed": {
+            "passes": 0,
+            "fails": 301,
+            "thresholds": {
+                "rate<0.05": false
+            },
+            "value": 0
+        },
+        "http_req_connecting": {
+            "med": 0,
+            "max": 1108.377916,
+            "p(90)": 0,
+            "p(95)": 89.453775,
+            "avg": 11.585176395348837,
+            "min": 0
+        },
+        "http_req_blocked": {
+            "avg": 43.01094728571428,
+            "min": 0.000225,
+            "med": 0.000723,
+            "max": 4866.362214,
+            "p(90)": 0.01066,
+            "p(95)": 184.397621
+        },
+        "data_received": {
+            "count": 365552,
+            "rate": 26068.48419226008
+        },
+        "iterations": {
+            "count": 100,
+            "rate": 7.131265645451284
+        },
+        "http_req_receiving": {
+            "max": 152.351325,
+            "p(90)": 0.141903,
+            "p(95)": 0.169029,
+            "avg": 0.9368854518272431,
+            "min": 0.030252,
+            "med": 0.088165
+        },
+        "http_req_duration": {
+            "avg": 337.4924615016614,
+            "min": 112.271098,
+            "med": 223.292784,
+            "max": 2334.339047,
+            "p(90)": 469.634079,
+            "p(95)": 1222.486024,
+            "thresholds": {
+                "p(95)<5000": false
+            }
+        },
+        "http_req_tls_handshaking": {
+            "min": 0,
+            "med": 0,
+            "max": 4626.96869,
+            "p(90)": 0,
+            "p(95)": 94.279135,
+            "avg": 27.607827325581393
+        },
+        "vus_max": {
+            "max": 10,
+            "value": 10,
+            "min": 10
+        },
+        "http_reqs": {
+            "count": 301,
+            "rate": 21.465109592808368
+        }
+    },
+    "setup_data": {
+        "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOjEwMDIsImVtYWlsIjoiazYtYnVsay0xNzgyMzk5OTMwOTQ0QHRlc3QuY29tIiwicm9sZSI6InVzZXIiLCJpYXQiOjE3ODIzOTk5MzMsImV4cCI6MTc4MjQwMzUzM30.iIAVZUXrJiVNhYDvaBiXdt8DyFmEQ82F6tNMIerG3cw"
+    },
+    "root_group": {
+        "checks": {
+            "presign status 200": {
+                "fails": 0,
+                "name": "presign status 200",
+                "path": "::presign status 200",
+                "id": "9923e38b12e510f59f89c291ba178283",
+                "passes": 100
+            },
+            "presign has uploadUrl": {
+                "name": "presign has uploadUrl",
+                "path": "::presign has uploadUrl",
+                "id": "b7026ae060d7acc6ba6035a463c95cdf",
+                "passes": 100,
+                "fails": 0
+            },
+            "s3 upload status 200": {
+                "name": "s3 upload status 200",
+                "path": "::s3 upload status 200",
+                "id": "e916be0b60842bfb26d74c69e9aa3295",
+                "passes": 100,
+                "fails": 0
+            },
+            "bulk process status 200": {
+                "name": "bulk process status 200",
+                "path": "::bulk process status 200",
+                "id": "fbf30f952d652242c82f1c8876696467",
+                "passes": 100,
+                "fails": 0
+            }
+        },
+        "name": "",
+        "path": "",
+        "id": "d41d8cd98f00b204e9800998ecf8427e",
+        "groups": {
+            "setup": {
+                "name": "setup",
+                "path": "::setup",
+                "id": "5c0f8025f7e0b6654089e5b00e950f1a",
+                "groups": {},
+                "checks": {
+                        "register status 201": {
+                            "name": "register status 201",
+                            "path": "::setup::register status 201",
+                            "id": "43a5b0954343854ddeeb41a51e41e414",
+                            "passes": 1,
+                            "fails": 0
+                        }
+                    }
+            }
+        }
+    }
+}

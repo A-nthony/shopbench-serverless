@@ -775,21 +775,26 @@ Cada endpoint del marco experimental es una Lambda independiente. Esto permite m
 
 ### 11.3 Ejecución de los 4 escenarios + cold start
 
-- [x] 11.3.1 ✅ Escenario 1 ejecutado → `k6/results/serverless-scenario-1.json`. **Válido** (0.05% error, p95 205ms, 22.2 req/s)
-- [~] 11.3.2 ⚠️ Escenario 2 ejecutado → `serverless-scenario-2.json`, pero **INVÁLIDO**: 54.9% throttling por límite de concurrencia de cuenta = 10. Re-ejecutar tras subir cuota.
-- [~] 11.3.3 ⚠️ Escenario 3 ejecutado → `serverless-scenario-3.json`, **INVÁLIDO**: 92.8% throttling. ConcurrentExecutions topó en 10. Re-ejecutar tras subir cuota.
-- [ ] 11.3.4 Escenario 4 (bulk) — **no ejecutado** (el usuario detuvo la suite tras Esc.3). Correr con `k6 run k6/scenarios/scenario-4-bulk.js`
-- [ ] 11.3.5 Cold start — **no ejecutado** (detenido). Correr con `scripts/cold-start-measure.sh 5`
-- [x] 11.3.6 ✅ Tabla preliminar documentada en `README.md` con la advertencia del límite de concurrencia
+- [x] 11.3.1 ✅ Escenario 1 → `serverless-scenario-1.json`. **Válido**: 0% error, p95 155ms, 21.9 req/s
+- [x] 11.3.2 ✅ Escenario 2 → `serverless-scenario-2.json`. **Válido** tras subir cuota: 0% error (antes 54.9%), 0 throttles, p95 139ms, 195.9 req/s, concurrencia pico 41
+- [x] 11.3.3 ✅ Escenario 3 → `serverless-scenario-3.json`. **Válido**: 3.05% error (todo HTTP 400 "Stock insuficiente" = negocio legítimo, no sistema; 0 throttles, 0 Lambda errors), p95 167ms, 95.7 req/s, concurrencia pico 25. Fix: el `setup()` reparte pedidos sobre los 5000 productos (antes solo 100 → agotaba stock)
+- [x] 11.3.4 ✅ Escenario 4 (bulk) → `serverless-scenario-4.json`. **Válido**: 100 iter del flujo presign+S3+bulk, 0% error, 100% checks, p95 1222ms (~50k productos insertados)
+- [x] 11.3.5 ✅ Cold start → `serverless-cold-start.json`. 15 funciones × 5 muestras (Init Duration real). **Promedio global 911ms**, rango 510 (presign) – 1172ms (catalog-create)
+- [x] 11.3.6 ✅ Tabla de resultados **válidos** documentada en `README.md` (reemplazó la preliminar)
 
-> **🚧 BLOQUEANTE Fase 11/12 (2026-06-24):** límite de concurrencia de Lambda de la cuenta = **10**
-> (default AWS). Esc. 2 y 3 dieron 54.9% y 92.8% de throttling (44 361 throttles, **0 errores
-> de app**) — no miden rendimiento real. **Acción:** Service Quotas → AWS Lambda → "Concurrent
-> executions" → pedir subida a ~1000, y re-ejecutar Esc. 2, 3 (y 4 + cold start). Esc. 1 válido.
+> **✅ RESUELTO (2026-06-25): Fase 11.3 completa y válida.** El bloqueante de concurrencia (cuota = 10)
+> fue elevado a **1000** vía caso de AWS Support, verificado con `get-account-settings`
+> (ConcurrentExecutions: 1000). Flujo de retoma ejecutado: start infra → deploy (con fix de drift del
+> interface endpoint vía deploy en 2 pasos) → re-seed limpio (`faker.seed(42)`) → suite completa
+> escenario por escenario. Todos válidos (0 throttles en todas las corridas). El Esc.3 requirió un fix
+> del script k6 (repartir pedidos sobre los 5000 productos, no 100) + re-seed para resetear stock.
+>
+> **Pendiente operativo:** apagar infra con `scripts/aws-stop-all.sh` al cerrar la sesión. La BD quedó
+> con ~50k productos extra del Esc.4 (bulk); re-seedear si se vuelve a medir.
 
 **Criterio de aceptación:**
-- Los 5 conjuntos de resultados están en `k6/results/`. *(faltan Esc.4 y cold start; Esc.2/3 a re-ejecutar)*
-- Tabla preliminar en README. ✅
+- Los 5 conjuntos de resultados están en `k6/results/`. ✅ (scenario-1..4 + cold-start)
+- Tabla de resultados válidos en README. ✅
 
 ---
 
