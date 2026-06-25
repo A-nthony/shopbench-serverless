@@ -748,12 +748,12 @@ Cada endpoint del marco experimental es una Lambda independiente. Esto permite m
 
 ### 11.1 Adaptación de scripts k6
 
-- [ ] 11.1.1 Crear `k6/config/api.js` con `BASE_URL` apuntando al endpoint de API Gateway
-- [ ] 11.1.2 Adaptar `k6/helpers/auth.js` y `data-generator.js` (mismo código que monolito, solo cambia URL)
-- [ ] 11.1.3 Adaptar Escenario 1 (carga baja): mismo flujo, mismo perfil de stages
-- [ ] 11.1.4 Adaptar Escenario 2 (carga media)
-- [ ] 11.1.5 Adaptar Escenario 3 (carga alta con orders + invoices)
-- [ ] 11.1.6 Adaptar Escenario 4 (bulk): usa el nuevo flujo presign + upload + bulk (diferente al monolito)
+- [x] 11.1.1 ✅ `k6/config/api.js` con `BASE_URL` (API Gateway) + lista de endpoints. Override por `-e BASE_URL=...`
+- [x] 11.1.2 ✅ `k6/helpers/auth.js` (register/login/getAuthHeaders, rutas planas serverless) y `data-generator.js` (idéntico al monolito; `product_id` snake_case)
+- [x] 11.1.3 ✅ Escenario 1 (carga baja) adaptado y validado (2 VUs/10s: 100% checks, 0% errores). `list` usa `{products}` y `limit≤100`
+- [x] 11.1.4 ✅ Escenario 2 (carga media) adaptado y validado (100% checks). `orders/user/{userId}` con userId del token
+- [x] 11.1.5 ✅ Escenario 3 (carga alta orders+invoices) adaptado y validado (100% checks; order→`{order:{id}}`, invoice 200)
+- [x] 11.1.6 ✅ Escenario 4 (bulk) reescrito con el flujo de 3 pasos serverless (presign → PUT a S3 → POST `/products/bulk {s3Key}`). Validado 1 iter: inserted 500/500
 
 **Criterio de aceptación:**
 - Los 4 escenarios apuntan a API Gateway.
@@ -763,10 +763,10 @@ Cada endpoint del marco experimental es una Lambda independiente. Esto permite m
 
 ### 11.2 Escenario específico de cold start
 
-- [ ] 11.2.1 Crear `k6/scenarios/cold-start-measurement.js`: invoca cada uno de los 14 endpoints UNA VEZ con espacio de 15 minutos entre cada uno (forzando cold start en cada Lambda)
-- [ ] 11.2.2 Alternativa más práctica: usar AWS CLI `aws lambda update-function-configuration` para forzar redespliegue de cada Lambda inmediatamente antes de invocarla (esto invalida el contenedor warm y fuerza cold start)
-- [ ] 11.2.3 Registrar el tiempo de respuesta de la primera invocación de cada Lambda como su cold start time
-- [ ] 11.2.4 Repetir 5 veces el proceso y calcular promedio, mediana y percentil 95 de cold start por Lambda
+- [~] 11.2.1 Enfoque de 15 min entre invocaciones descartado por impráctico (se tarda horas). Se usa 11.2.2.
+- [x] 11.2.2 ✅ `scripts/cold-start-measure.sh`: por cada función cambia `--description` (recrea el entorno → cold start, **sin** tocar env vars que `--environment` reemplazaría), espera `function-updated`, invoca con `--log-type Tail`. Validado en `auth-me` (Init Duration 863ms parseado OK)
+- [x] 11.2.3 ✅ Registra el **Init Duration** del REPORT (cold start real, emitido solo en arranque en frío) + latencia cliente. Independiente del payload (Init se emite antes del handler)
+- [x] 11.2.4 ✅ Script repite N veces (default 5) y calcula avg/mediana/p95/min/max por función → `k6/results/serverless-cold-start.json` *(pendiente la corrida real de las 5 muestras)*
 
 **Criterio de aceptación:**
 - Cold start medido para las 14 Lambdas con muestreo estadístico válido (mínimo 5 muestras por Lambda).
@@ -775,16 +775,21 @@ Cada endpoint del marco experimental es una Lambda independiente. Esto permite m
 
 ### 11.3 Ejecución de los 4 escenarios + cold start
 
-- [ ] 11.3.1 Ejecutar Escenario 1 y guardar resultados en `k6/results/serverless-scenario-1.json`
-- [ ] 11.3.2 Ejecutar Escenario 2 y guardar resultados
-- [ ] 11.3.3 Ejecutar Escenario 3 y guardar resultados (registrar también el comportamiento de concurrent executions en CloudWatch durante el pico)
-- [ ] 11.3.4 Ejecutar Escenario 4 y guardar resultados
-- [ ] 11.3.5 Ejecutar la medición de cold start y guardar resultados en `k6/results/serverless-cold-start.json`
-- [ ] 11.3.6 Documentar en `README.md` la tabla de resultados serverless
+- [x] 11.3.1 ✅ Escenario 1 ejecutado → `k6/results/serverless-scenario-1.json`. **Válido** (0.05% error, p95 205ms, 22.2 req/s)
+- [~] 11.3.2 ⚠️ Escenario 2 ejecutado → `serverless-scenario-2.json`, pero **INVÁLIDO**: 54.9% throttling por límite de concurrencia de cuenta = 10. Re-ejecutar tras subir cuota.
+- [~] 11.3.3 ⚠️ Escenario 3 ejecutado → `serverless-scenario-3.json`, **INVÁLIDO**: 92.8% throttling. ConcurrentExecutions topó en 10. Re-ejecutar tras subir cuota.
+- [ ] 11.3.4 Escenario 4 (bulk) — **no ejecutado** (el usuario detuvo la suite tras Esc.3). Correr con `k6 run k6/scenarios/scenario-4-bulk.js`
+- [ ] 11.3.5 Cold start — **no ejecutado** (detenido). Correr con `scripts/cold-start-measure.sh 5`
+- [x] 11.3.6 ✅ Tabla preliminar documentada en `README.md` con la advertencia del límite de concurrencia
+
+> **🚧 BLOQUEANTE Fase 11/12 (2026-06-24):** límite de concurrencia de Lambda de la cuenta = **10**
+> (default AWS). Esc. 2 y 3 dieron 54.9% y 92.8% de throttling (44 361 throttles, **0 errores
+> de app**) — no miden rendimiento real. **Acción:** Service Quotas → AWS Lambda → "Concurrent
+> executions" → pedir subida a ~1000, y re-ejecutar Esc. 2, 3 (y 4 + cold start). Esc. 1 válido.
 
 **Criterio de aceptación:**
-- Los 5 conjuntos de resultados están en `k6/results/`.
-- Tabla preliminar en README.
+- Los 5 conjuntos de resultados están en `k6/results/`. *(faltan Esc.4 y cold start; Esc.2/3 a re-ejecutar)*
+- Tabla preliminar en README. ✅
 
 ---
 
