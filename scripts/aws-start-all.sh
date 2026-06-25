@@ -43,7 +43,7 @@ SUBNETS=(subnet-0df1bc4d787ec4da0 subnet-070195c236430b77e subnet-07f64aed26eec2
 aws rds create-db-proxy \
   --db-proxy-name shopbench-proxy \
   --engine-family POSTGRESQL \
-  --auth "AuthScheme=SECRETS,SecretArn=${SECRET_ARN},IAMAuth=REQUIRED" \
+  --auth "AuthScheme=SECRETS,SecretArn=${SECRET_ARN},IAMAuth=DISABLED" \
   --role-arn "$PROXY_ROLE_ARN" \
   --vpc-subnet-ids "${SUBNETS[@]}" \
   --vpc-security-group-ids "$RDS_SG" \

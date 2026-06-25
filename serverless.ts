@@ -1,5 +1,9 @@
 import type { AWS } from '@serverless/typescript';
 
+// Lambda Insights extension (us-east-1, x86_64). Ver doc AWS "Lambda-Insights-extension-versionsx86-64".
+const LAMBDA_INSIGHTS_LAYER =
+  'arn:aws:lambda:us-east-1:580247275435:layer:LambdaInsightsExtension:64';
+
 const serverlessConfiguration: AWS = {
   service: 'shopbench-serverless',
   frameworkVersion: '3',
@@ -39,6 +43,10 @@ const serverlessConfiguration: AWS = {
     })(),
     iam: {
       role: {
+        managedPolicies: [
+          // Permite a la extensión de Lambda Insights publicar métricas (EMF) a CloudWatch Logs.
+          'arn:aws:iam::aws:policy/CloudWatchLambdaInsightsExecutionRolePolicy',
+        ],
         statements: [
           {
             Effect: 'Allow',
@@ -308,6 +316,41 @@ const serverlessConfiguration: AWS = {
           },
         },
       },
+      // Interface endpoint para que la extensión de Lambda Insights publique a CloudWatch
+      // Logs sin salir de la VPC (las Lambdas están en subnets sin NAT). Más barato que un
+      // NAT Gateway ($0.01/h por AZ vs $0.045/h) y el tráfico no abandona la red de AWS.
+      // Solo se crea cuando VPC_ID está definido (deploy a AWS); en local/offline se omite.
+      ...(process.env.VPC_ID
+        ? {
+            CloudWatchLogsEndpointSG: {
+              Type: 'AWS::EC2::SecurityGroup',
+              Properties: {
+                GroupDescription:
+                  'HTTPS desde las Lambdas hacia el VPC endpoint de CloudWatch Logs',
+                VpcId: process.env.VPC_ID,
+                SecurityGroupIngress: [
+                  {
+                    IpProtocol: 'tcp',
+                    FromPort: 443,
+                    ToPort: 443,
+                    SourceSecurityGroupId: process.env.VPC_SECURITY_GROUP_ID,
+                  },
+                ],
+              },
+            },
+            CloudWatchLogsEndpoint: {
+              Type: 'AWS::EC2::VPCEndpoint',
+              Properties: {
+                ServiceName: 'com.amazonaws.us-east-1.logs',
+                VpcId: process.env.VPC_ID,
+                VpcEndpointType: 'Interface',
+                PrivateDnsEnabled: true,
+                SubnetIds: (process.env.VPC_SUBNET_IDS || '').split(','),
+                SecurityGroupIds: [{ Ref: 'CloudWatchLogsEndpointSG' }],
+              },
+            },
+          }
+        : {}),
     },
   },
   package: { individually: true },
@@ -328,5 +371,11 @@ const serverlessConfiguration: AWS = {
     },
   },
 };
+
+// Añade la extensión de Lambda Insights a cada función sin repetir el ARN 14 veces.
+for (const fn of Object.values(serverlessConfiguration.functions ?? {})) {
+  const f = fn as { layers?: unknown[] };
+  f.layers = [...(f.layers ?? []), LAMBDA_INSIGHTS_LAYER];
+}
 
 module.exports = serverlessConfiguration;

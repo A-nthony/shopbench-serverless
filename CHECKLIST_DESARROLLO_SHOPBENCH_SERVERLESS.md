@@ -681,14 +681,17 @@ Cada endpoint del marco experimental es una Lambda independiente. Esto permite m
 
 **Dependencias previas:** Fase 8 completada.
 
-> **🔶 ESTADO PARCIAL (2026-06-24, 6/10 tareas).** Hecho sin costo extra: dashboard
-> `shopbench-serverless-overview`, 3 queries guardadas de Logs Insights, y verificado que
-> métricas CloudWatch, logs, cold start (Init Duration en REPORT) y X-Ray funcionan pese a
-> estar en VPC sin NAT. **Pendiente al retomar:** (1) Lambda Insights (10.2) — decisión de
-> costo por salida de red; (2) desglose RDS/Redis en X-Ray (10.3.2) — instrumentar
-> `aws-xray-sdk`; (3) capturas de pantalla (10.3.3) — manual en consola; (4) verificar logs
-> JSON winston (10.4.1). La infraestructura de pago se apagó con `scripts/aws-stop-all.sh`;
-> recrear con `aws-start-all.sh` antes de continuar.
+> **✅ COMPLETA (2026-06-24) salvo capturas manuales.** Implementado y verificado en AWS:
+> dashboard `shopbench-serverless-overview`, 3 queries de Logs Insights, métricas CloudWatch,
+> logs JSON, cold start (Init Duration) y X-Ray. **Lambda Insights desplegado y funcionando**
+> vía interface endpoint de CloudWatch Logs `vpce-0427da9a5e0710f51` (a/b/c, sin NAT): log
+> group `/aws/lambda-insights` recibiendo EMF y namespace `LambdaInsights` con métricas
+> CPU/memoria/red por invocación. **Decisiones cerradas:** (10.2.1) endpoint Logs en vez de
+> NAT; (10.3.2) X-Ray sin `aws-xray-sdk` para no sesgar el cold start de Fase 11; (10.4.1)
+> logs winston verificados (corregido `redis.ts`). **Único pendiente:** (10.3.3) capturas
+> manuales del Service Map / traces en la consola X-Ray — hacerlas mientras la infra está ON.
+> Fix relevante: `aws-start-all.sh` recreaba el Proxy con `IAMAuth=REQUIRED` (rompía la
+> conexión); corregido a `IAMAuth=DISABLED`.
 
 ---
 
@@ -705,9 +708,9 @@ Cada endpoint del marco experimental es una Lambda independiente. Esto permite m
 
 ### 10.2 Lambda Insights
 
-- [ ] 10.2.1 ⏸️ **DECISIÓN PENDIENTE:** Lambda Insights requiere que la extensión publique a CloudWatch vía red. Las Lambdas están en VPC sin NAT, así que necesitaría NAT Gateway (~$32/mes) o VPC interface endpoints (monitoring/logs, con costo). La memoria (Max Memory Used) y la duración ya están en los REPORT logs sin costo. Decidir: activar (con costo de salida de red) vs. justificar omisión.
-- [ ] 10.2.2 Re-desplegar con el layer de Insights (depende de 10.2.1)
-- [ ] 10.2.3 Verificar métricas de CPU/memoria por invocación (depende de 10.2.1)
+- [x] 10.2.1 ✅ **DECIDIDO (2026-06-24):** activar Insights vía un único **interface endpoint de CloudWatch Logs** (`com.amazonaws.us-east-1.logs`) en a/b/c. Más barato que NAT ($0.01/h por AZ → $0.03/h vs $0.045/h del NAT) y el tráfico no sale de AWS. Lambda Insights solo requiere el endpoint de Logs (no `monitoring`). Implementado en `serverless.ts`: constante `LAMBDA_INSIGHTS_LAYER` (`LambdaInsightsExtension:64`), managed policy `CloudWatchLambdaInsightsExecutionRolePolicy` en el rol, recurso `CloudWatchLogsEndpoint` + SG `CloudWatchLogsEndpointSG` (condicionales a `VPC_ID`), e inyección programática del layer en las 14 funciones. `VPC_ID` añadido a `.env.deploy.{dev,prod}`. Verificado con `serverless print`.
+- [x] 10.2.2 ✅ Desplegado (2026-06-24) con el layer de Insights en las 14 Lambdas. Endpoint VPC `vpce-0427da9a5e0710f51` (logs) creado y `available` en a/b/c. Managed policy `CloudWatchLambdaInsightsExecutionRolePolicy` verificada en el rol. Smoke test 8/8 OK.
+- [x] 10.2.3 ✅ Verificadas las métricas de Insights tras generar tráfico: log group `/aws/lambda-insights` creado (confirma que el endpoint VPC publica EMF sin NAT) y namespace `LambdaInsights` con `cpu_total_time`, `init_duration`, `memory_utilization`, `used_memory_max`, `total_memory`, `rx/tx_bytes`, `total_network`, `tmp_used`. EMF por invocación con `function_name` + CPU/memoria/duración.
 
 **Criterio de aceptación:**
 - Lambda Insights activo en las 14 Lambdas.
@@ -717,7 +720,7 @@ Cada endpoint del marco experimental es una Lambda independiente. Esto permite m
 ### 10.3 X-Ray para tracing
 
 - [x] 10.3.1 X-Ray habilitado y verificado: hay traces reales (Lambda reenvía segmentos por su runtime, **funciona sin NAT pese a la VPC**)
-- [~] 10.3.2 Flujo login→create order→invoice ejecutado y trazado. ⚠️ El trace muestra latencia total + Init (cold start) + Overhead, pero **NO desglosa RDS/Redis**: eso requiere instrumentar el código con `aws-xray-sdk` (capturar pg y redis). **PENDIENTE decidir** si se instrumenta o se documenta a nivel función.
+- [x] 10.3.2 ✅ **DECIDIDO (2026-06-24): documentar a nivel de función, NO instrumentar con `aws-xray-sdk`.** Razón metodológica: `aws-xray-sdk` incrementa el tamaño del bundle y el tiempo de cold start, y el cold start es una de las métricas centrales de Fase 11; instrumentarlo sesgaría al alza esas mediciones e introduciría asimetría con el monolito/microservicios. El trace queda a nivel de función (latencia total + Init + Overhead). Limitación a documentar en la tesis: el desglose RDS/Redis no se captura en X-Ray; la latencia de DB/cache se infiere de la duración total y de los logs de aplicación.
 - [ ] 10.3.3 Capturas de pantalla del Service Map / traces — **el usuario debe tomarlas en la consola X-Ray** (no automatizable desde CLI)
 
 **Criterio de aceptación:**
@@ -727,7 +730,7 @@ Cada endpoint del marco experimental es una Lambda independiente. Esto permite m
 
 ### 10.4 Logs estructurados
 
-- [ ] 10.4.1 Verificar que todos los logs son JSON estructurados (winston) — **pendiente** (sesión interrumpida antes de verificar)
+- [x] 10.4.1 Verificado: `logger.ts` usa `winston.format.json()`; `withErrorHandler` (envuelve todos los handlers) loguea en JSON. Corregido `redis.ts` que usaba `console.error` crudo → ahora `logger.error` JSON. `db.ts` solo usa `console.log` con `NODE_ENV=development` (SQL Sequelize, no aplica en Lambda). Typecheck OK.
 - [x] 10.4.2 Creadas 3 queries guardadas: `shopbench/Cold starts por Lambda`, `shopbench/P95 latency por endpoint`, `shopbench/Error rate por endpoint`
 
 **Criterio de aceptación:**

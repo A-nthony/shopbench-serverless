@@ -90,12 +90,20 @@ que el Free plan bloqueaba con `FreeTierRestrictionError`. Costo cubierto por cr
 | Funciones | 15 Lambdas (14 endpoints + presign) + layer `common:1` |
 | Bucket CSV | `shopbench-csv-uploads-dev` (lifecycle 1 día) |
 | VPC endpoint S3 | `vpce-0521c51fb7dd37fc1` (gateway, gratis) |
+| VPC endpoint CloudWatch Logs | `vpce-0427da9a5e0710f51` (interface, a/b/c, private DNS) — para Lambda Insights sin NAT (Fase 10). SG `CloudWatchLogsEndpointSG` (443 desde Lambda SG). Definido en `serverless.ts`. |
+| Lambda Insights | layer `LambdaInsightsExtension:64` en las 14 Lambdas + managed policy `CloudWatchLambdaInsightsExecutionRolePolicy`. EMF → `/aws/lambda-insights` → namespace `LambdaInsights`. |
 | **Tiempo de despliegue (H3)** | **386s** (`serverless deploy` desde cero) |
 | Lambda SG | `sg-0010fc86d6e527aa8` · subnets a/b/c |
 | Conexión a RDS | vía RDS Proxy con TLS (`DB_SSL=true`), auth por Secrets (IAM disabled) |
 
 **Smoke test (8/8 OK):** register → login → create product → list → create order →
 invoice (PDF) → reports/sales → reports/top-products. Ver `scripts/smoke-test.sh`.
+
+⚠️ Gotcha (Fase 10): `aws-start-all.sh` recreaba el RDS Proxy con `IAMAuth=REQUIRED`,
+pero el código conecta con usuario/contraseña → fallaba con *"IAM authentication failed for
+the role shopbench_admin"*. Corregido a `IAMAuth=DISABLED` en el script. Tras recrear el
+Proxy, su target queda `UNAVAILABLE` (`PENDING_PROXY_CAPACITY`) ~5 min antes de aceptar
+conexiones; esperar a `AVAILABLE` antes de desplegar/probar.
 
 ⚠️ Warning conocido: `catalog-bulk` tiene timeout 60s pero HTTP API limita a 30s.
 Aceptable porque la carga masiva es asíncrona vía S3; revisar si se mide ese endpoint.

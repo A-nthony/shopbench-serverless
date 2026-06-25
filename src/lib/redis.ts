@@ -1,4 +1,5 @@
 import { createClient, RedisClientType } from 'redis';
+import logger from './logger';
 
 let client: RedisClientType | null = null;
 
@@ -11,7 +12,7 @@ export async function getRedis(): Promise<RedisClientType> {
     url: `redis://${process.env.REDIS_HOST || 'localhost'}:${process.env.REDIS_PORT || '6379'}`,
   });
 
-  client.on('error', (err) => console.error('Redis Client Error', err));
+  client.on('error', (err) => logger.error('Redis Client Error', { error: err.message }));
 
   await client.connect();
 
