@@ -808,40 +808,40 @@ Cada endpoint del marco experimental es una Lambda independiente. Esto permite m
 
 ### 12.1 Captura de métricas operativas
 
-- [ ] 12.1.1 Para cada uno de los 4 escenarios, extraer de CloudWatch: invocaciones totales, duración promedio, p95, p99, errors, throttles, memoria máxima usada (Lambda Insights)
-- [ ] 12.1.2 Calcular throughput (RPS) por escenario: invocaciones / duración del escenario
-- [ ] 12.1.3 Calcular tasa de errores por escenario
-- [ ] 12.1.4 Calcular CPU/RAM promedio usando los datos de Lambda Insights (memoria provisionada vs memoria usada)
+- [x] 12.1.1 ✅ Extraído de CloudWatch/Insights por función (`scripts/collect-metrics.sh` → `k6/results/serverless-server-metrics.json`): invocaciones, duración avg/max, errors, throttles, memoria máx usada y CPU. *(p99 no capturado: k6 summary por defecto da p90/p95; latencia p95 sí disponible)*
+- [x] 12.1.2 ✅ Throughput RPS por escenario (de k6): 21.9 / 195.9 / 95.7 / 21.5
+- [x] 12.1.3 ✅ Tasa de error por escenario: 0 / 0 / 3.05 (stock) / 0 %
+- [x] 12.1.4 ✅ CPU/RAM de Insights: memoria provista vs usada por función (utilización 12–53 %, sobre-aprovisionada) + CPU 5–374 ms/invoc
 
 **Criterio de aceptación:**
-- Tabla maestra con todas las métricas para los 4 escenarios.
+- Tabla maestra con todas las métricas para los 4 escenarios. ✅ (`docs/serverless-results.md`)
 
 ---
 
 ### 12.2 Captura de costos
 
-- [ ] 12.2.1 Esperar 24 horas después de las pruebas (AWS Billing tiene latencia de aproximadamente 24h para reflejar costos)
-- [ ] 12.2.2 Consultar AWS Cost Explorer filtrando por el periodo exacto del experimento; desglosar por servicio: Lambda, API Gateway, RDS, ElastiCache, CloudWatch, X-Ray, Data Transfer
-- [ ] 12.2.3 Calcular costo total por escenario y costo por 1,000 requests
-- [ ] 12.2.4 Comparar contra costos de monolito (EC2) y microservicios (EC2 t3.xlarge): generar tabla comparativa de costo por 1,000 requests entre las 3 arquitecturas
-- [ ] 12.2.5 Documentar en `docs/cost-breakdown.md` el desglose detallado
+- [ ] 12.2.1 ⏳ Esperar 24h de latencia de billing — **pendiente** (corridas 2026-06-25 → consultar desde 2026-06-26)
+- [ ] 12.2.2 Cost Explorer por servicio — **pendiente** (comando listo en `docs/cost-breakdown.md` §4)
+- [ ] 12.2.3 Costo total y por 1.000 req (real) — **pendiente** del billing
+- [x] 12.2.4 ✅ Comparación tri-arquitectura de costo (estimada on-demand) en `docs/results-comparison.md` (monolito $0.000121 · micro $0.000996 · serverless ~$0.0017/1k req)
+- [x] 12.2.5 ✅ Desglose documentado en `docs/cost-breakdown.md` (modelo de costo + estimación + comando Cost Explorer)
 
 **Criterio de aceptación:**
-- Costo total del experimento documentado.
-- Costo por 1,000 requests calculado para cada escenario.
-- Comparación tri-arquitectura disponible.
+- Costo total del experimento documentado. ⏳ (estimado ✅; real pendiente 24h)
+- Costo por 1.000 requests calculado. ✅ estimado (real pendiente)
+- Comparación tri-arquitectura disponible. ✅
 
 ---
 
 ### 12.3 Tabla maestra de resultados
 
-- [ ] 12.3.1 Completar la tabla maestra final en `docs/serverless-results.md` con: throughput, p95 latency, CPU promedio, RAM usada, error rate, tiempo de despliegue, costo por hora estimado, cold start promedio y p95
-- [ ] 12.3.2 Generar versión visual de la tabla en `docs/results-comparison.md` con las 3 arquitecturas lado a lado para cada métrica
-- [ ] 12.3.3 **Hallazgos preliminares:** documentar en `docs/preliminary-findings.md` los hallazgos cualitativos: en qué escenarios serverless gana, en cuáles pierde, qué métricas son las más diferentes entre arquitecturas
+- [x] 12.3.1 ✅ Tabla maestra en `docs/serverless-results.md` (throughput, p95, CPU/RAM, error, deploy, cold start avg/rango). *(costo/h → cost-breakdown.md; p95 de cold start por función en el JSON)*
+- [x] 12.3.2 ✅ Tabla comparativa de las 3 arquitecturas lado a lado en `docs/results-comparison.md`
+- [x] 12.3.3 ✅ Hallazgos cualitativos en `docs/preliminary-findings.md` (dónde gana/pierde serverless, métricas más diferentes)
 
 **Criterio de aceptación:**
-- Tabla maestra completa.
-- Tabla comparativa tri-arquitectura disponible.
+- Tabla maestra completa. ✅
+- Tabla comparativa tri-arquitectura disponible. ✅
 
 ---
 

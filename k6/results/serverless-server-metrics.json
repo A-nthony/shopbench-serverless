@@ -1,0 +1,173 @@
+{
+  "window": {
+    "start": "2026-06-25T14:00:00Z",
+    "end": "2026-06-25T15:10:00Z"
+  },
+  "functions": {
+    "auth-register": {
+      "invocations": 10.0,
+      "duration_avg_ms": 336.414,
+      "duration_max_ms": 740.06,
+      "errors": 0.0,
+      "throttles": 0.0,
+      "mem_provisioned_mb": 512,
+      "mem_used_max_mb": 124.0,
+      "cpu_total_time_ms": 180.0,
+      "mem_util_pct": 24.21875
+    },
+    "auth-login": {
+      "invocations": 5.0,
+      "duration_avg_ms": 9.291999999999998,
+      "duration_max_ms": 13.42,
+      "errors": 0.0,
+      "throttles": 0.0,
+      "mem_provisioned_mb": 512,
+      "mem_used_max_mb": 114.0,
+      "cpu_total_time_ms": 86.0,
+      "mem_util_pct": 22.265625
+    },
+    "auth-me": {
+      "invocations": 1258.0,
+      "duration_avg_ms": 25.69115262265502,
+      "duration_max_ms": 1515.02,
+      "errors": 0.0,
+      "throttles": 0.0,
+      "mem_provisioned_mb": 256,
+      "mem_used_max_mb": 119.0,
+      "cpu_total_time_ms": 7.162162162162162,
+      "mem_util_pct": 46.484375
+    },
+    "catalog-list": {
+      "invocations": 26786.0,
+      "duration_avg_ms": 15.750294927774592,
+      "duration_max_ms": 1809.88,
+      "errors": 0.0,
+      "throttles": 0.0,
+      "mem_provisioned_mb": 256,
+      "mem_used_max_mb": 135.0,
+      "cpu_total_time_ms": 5.128425296796834,
+      "mem_util_pct": 52.734375
+    },
+    "catalog-get": {
+      "invocations": 26782.0,
+      "duration_avg_ms": 14.510342018464655,
+      "duration_max_ms": 1662.02,
+      "errors": 0.0,
+      "throttles": 0.0,
+      "mem_provisioned_mb": 256,
+      "mem_used_max_mb": 134.0,
+      "cpu_total_time_ms": 4.763789819621317,
+      "mem_util_pct": 52.34375
+    },
+    "catalog-search": {
+      "invocations": 5.0,
+      "duration_avg_ms": 52.538,
+      "duration_max_ms": 91.48,
+      "errors": 0.0,
+      "throttles": 0.0,
+      "mem_provisioned_mb": 512,
+      "mem_used_max_mb": 114.0,
+      "cpu_total_time_ms": 96.0,
+      "mem_util_pct": 22.265625
+    },
+    "catalog-create": {
+      "invocations": 5.0,
+      "duration_avg_ms": 23.157999999999998,
+      "duration_max_ms": 34.76,
+      "errors": 0.0,
+      "throttles": 0.0,
+      "mem_provisioned_mb": 512,
+      "mem_used_max_mb": 131.0,
+      "cpu_total_time_ms": 130.0,
+      "mem_util_pct": 25.5859375
+    },
+    "catalog-bulk-presign": {
+      "invocations": 105.0,
+      "duration_avg_ms": 58.555999999999976,
+      "duration_max_ms": 290.01,
+      "errors": 0.0,
+      "throttles": 0.0,
+      "mem_provisioned_mb": 256,
+      "mem_used_max_mb": 109.0,
+      "cpu_total_time_ms": 20.0,
+      "mem_util_pct": 42.578125
+    },
+    "catalog-bulk": {
+      "invocations": 105.0,
+      "duration_avg_ms": 171.39933333333335,
+      "duration_max_ms": 850.37,
+      "errors": 0.0,
+      "throttles": 0.0,
+      "mem_provisioned_mb": 1024,
+      "mem_used_max_mb": 157.0,
+      "cpu_total_time_ms": 86.0,
+      "mem_util_pct": 15.33203125
+    },
+    "orders-create": {
+      "invocations": 48725.0,
+      "duration_avg_ms": 25.53128044877374,
+      "duration_max_ms": 804.85,
+      "errors": 0.0,
+      "throttles": 0.0,
+      "mem_provisioned_mb": 1024,
+      "mem_used_max_mb": 199.0,
+      "cpu_total_time_ms": 13.796203181118523,
+      "mem_util_pct": 19.43359375
+    },
+    "orders-get": {
+      "invocations": 5.0,
+      "duration_avg_ms": 196.43400000000003,
+      "duration_max_ms": 255.09,
+      "errors": 0.0,
+      "throttles": 0.0,
+      "mem_provisioned_mb": 256,
+      "mem_used_max_mb": 117.0,
+      "cpu_total_time_ms": 64.0,
+      "mem_util_pct": 45.703125
+    },
+    "orders-list": {
+      "invocations": 25529.0,
+      "duration_avg_ms": 9.327131495275177,
+      "duration_max_ms": 574.18,
+      "errors": 0.0,
+      "throttles": 0.0,
+      "mem_provisioned_mb": 512,
+      "mem_used_max_mb": 130.0,
+      "cpu_total_time_ms": 7.715147479337224,
+      "mem_util_pct": 25.390625
+    },
+    "orders-invoice": {
+      "invocations": 27794.0,
+      "duration_avg_ms": 12.940023384511042,
+      "duration_max_ms": 364.93,
+      "errors": 0.0,
+      "throttles": 0.0,
+      "mem_provisioned_mb": 1024,
+      "mem_used_max_mb": 161.0,
+      "cpu_total_time_ms": 13.80909548823487,
+      "mem_util_pct": 15.72265625
+    },
+    "reports-sales": {
+      "invocations": 5.0,
+      "duration_avg_ms": 21.496000000000002,
+      "duration_max_ms": 38.96,
+      "errors": 0.0,
+      "throttles": 0.0,
+      "mem_provisioned_mb": 1024,
+      "mem_used_max_mb": 122.0,
+      "cpu_total_time_ms": 240.0,
+      "mem_util_pct": 11.9140625
+    },
+    "reports-top": {
+      "invocations": 5.0,
+      "duration_avg_ms": 502.724,
+      "duration_max_ms": 702.81,
+      "errors": 0.0,
+      "throttles": 0.0,
+      "mem_provisioned_mb": 1024,
+      "mem_used_max_mb": 149.0,
+      "cpu_total_time_ms": 374.0,
+      "mem_util_pct": 14.55078125
+    }
+  }
+}
