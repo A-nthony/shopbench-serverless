@@ -870,45 +870,45 @@ Cada endpoint del marco experimental es una Lambda independiente. Esto permite m
 
 ### 13.2 Diferencias arquitectónicas legítimas
 
-- [ ] 13.2.1 Documentar en `docs/architectural-differences-final.md` las diferencias técnicas no funcionales entre las 3 arquitecturas que impactan métricas pero NO equivalencia: bulk upload usa S3 en serverless (no multipart directo); microservicios usa REST sync vs monolito usa función directa; serverless no tiene Prometheus (usa CloudWatch)
-- [ ] 13.2.2 Justificar técnicamente cada diferencia en el contexto experimental
-- [ ] 13.2.3 Esto es crítico para la validez de la tesis: las diferencias deben ser explicables como inherentes al paradigma, no como decisiones arbitrarias
+- [x] 13.2.1 ✅ `docs/architectural-differences-final.md`: bulk S3+presign vs multipart, comunicación en-proceso/REST-sync/Lambda, CloudWatch vs Prometheus, CPU/RAM host vs por-invocación, cold start
+- [x] 13.2.2 ✅ Cada diferencia justificada técnicamente (límite 6MB de API GW, esencia del paradigma, no hay proceso persistente para Prometheus, abstracción del host)
+- [x] 13.2.3 ✅ Todas explicadas como inherentes al paradigma, no arbitrarias
 
 **Criterio de aceptación:**
-- Documento de diferencias completo con justificación técnica por cada caso.
+- Documento de diferencias completo con justificación técnica por cada caso. ✅
 
 ---
 
 ### 13.3 Tabla maestra comparativa de las 3 arquitecturas
 
-- [ ] 13.3.1 Generar `docs/final-comparison-table.md` con la tabla maestra: por cada métrica (throughput, p95, CPU, RAM, error rate, deploy time, cost per 1000 reqs, cold start) y por cada escenario, mostrar los 3 valores (monolito, microservicios, serverless)
-- [ ] 13.3.2 Calcular diferencias porcentuales: serverless vs monolito, microservicios vs monolito, serverless vs microservicios
-- [ ] 13.3.3 Identificar el ganador por métrica y por escenario
+- [x] 13.3.1 ✅ `docs/final-comparison-table.md` con throughput, p95, error por escenario + tabla maestra de 8 métricas, los 3 valores lado a lado
+- [x] 13.3.2 ✅ Diferencias porcentuales (baseline monolito): serverless +0.4% throughput, micro −87.9%, serverless vs micro +726%
+- [x] 13.3.3 ✅ Ganador por métrica y por escenario identificado (§6)
 
 **Criterio de aceptación:**
-- Tabla maestra completa con valores numéricos.
-- Análisis preliminar de ganadores por métrica.
+- Tabla maestra completa con valores numéricos. ✅
+- Análisis preliminar de ganadores por métrica. ✅
 
 ---
 
 ### 13.4 Validación de hipótesis del marco experimental
 
-- [ ] 13.4.1 Evaluar H1 (rendimiento bajo carga) usando los datos de los 4 escenarios: confirmar o refutar con evidencia numérica
-- [ ] 13.4.2 Evaluar H2 (costo operativo y escalabilidad): confirmar o refutar
-- [ ] 13.4.3 Evaluar H3 (complejidad de implementación y tiempo de despliegue): confirmar o refutar
-- [ ] 13.4.4 Documentar en `docs/hypothesis-evaluation.md` la conclusión sobre cada hipótesis con datos que la respaldan
+- [x] 13.4.1 ✅ H1 evaluada: serverless ≈ monolito (throughput +0.4%, p95 −49% en Esc.3), micro ~8× inferior. Confirma serverless / refuta micro
+- [x] 13.4.2 ✅ H2 evaluada: escalabilidad = ventaja serverless clara; costo = condicional al factor de uso (caro a tráfico alto, barato a tráfico bajo/cero)
+- [x] 13.4.3 ✅ H3 evaluada: tiempo de despliegue refuta que el monolito sea el menor (11.5 vs 1.72 micro vs 6.4 sls); complejidad cualitativa pendiente de métrica LOC del marco
+- [x] 13.4.4 ✅ `docs/hypothesis-evaluation.md` con conclusión y evidencia por hipótesis
 
 **Criterio de aceptación:**
-- Las 3 hipótesis evaluadas con evidencia experimental.
-- Conclusiones documentadas listas para incluir en el documento de tesis.
+- Las 3 hipótesis evaluadas con evidencia experimental. ✅
+- Conclusiones documentadas listas para incluir en el documento de tesis. ✅ *(contrastar enunciado direccional exacto con el marco; cerrar H2 con costo real)*
 
 ---
 
 ### 13.5 Cierre del proyecto experimental
 
 - [ ] 13.5.1 Backup completo: snapshot final de RDS, export de logs de CloudWatch, export de métricas de Grafana de las arquitecturas anteriores, copia de todos los resultados k6
-- [ ] 13.5.2 Generar `docs/executive-summary.md`: resumen ejecutivo de 2-3 páginas con hallazgos principales, listo para anexar a la tesis
-- [ ] 13.5.3 **Crítico:** apagar todos los recursos AWS pagos para no incurrir en costos adicionales: detener RDS, eliminar ElastiCache, eliminar Lambdas si ya no se usarán, eliminar API Gateway si ya no se usará
+- [x] 13.5.2 ✅ `docs/executive-summary.md` (hallazgos principales + veredicto de hipótesis + conclusión, listo para anexar)
+- [~] 13.5.3 Recursos de pago apagados al cierre de la sesión: RDS `stopped`, ElastiCache y RDS Proxy eliminados, interface endpoint eliminado (`aws-stop-all.sh`). Lambdas/API Gateway siguen desplegados (no cobran en reposo); eliminar con `serverless remove` solo si no se reutilizarán (p. ej. para Fase 13.1 equivalencia o costo). ⚠️ RDS se auto-reinicia a los 7 días.
 - [ ] 13.5.4 Etiquetar el repositorio Git con `v1.0-serverless-final` y `v1.0-experiment-complete`
 - [ ] 13.5.5 Marcar el checklist como completado al 100%
 
